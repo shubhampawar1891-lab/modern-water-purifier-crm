@@ -14,3 +14,20 @@ input,
 label {
   color: #172033 !important;
 }
+/* Dark customer text */
+.text-slate-400,
+.text-slate-500,
+.text-gray-400,
+.text-gray-500 {
+  color: #172033 !important;
+  opacity: 1 !important;
+}
+
+table th,
+table td,
+label,
+input,
+select {
+  color: #172033 !important;
+  font-weight: 600 !important;
+}
