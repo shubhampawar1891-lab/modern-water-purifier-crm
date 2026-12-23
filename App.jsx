@@ -40,7 +40,45 @@ async function login(e){
   if(error) setLoginError(error.message);
 }
   const title=nav.find(n=>n[0]===page),filtered=customers.filter(c=>(c.name+c.phone+c.area).toLowerCase().includes(query.toLowerCase()));
-function save(e){e.preventDefault();setCustomers([...customers,{...form,id:Date.now()}]);setForm({name:'',phone:'',area:'',model:''});setShow(false);setNotice('ग्राहक Demo यादीत जोडला गेला.')}
+useEffect(() => {
+  if (!session) return;
+
+  async function loadCustomers() {
+    const { data, error } = await supabase
+      .from('customers')
+      .select('*');
+
+    if (error) {
+      setNotice(error.message);
+      return;
+    }
+
+    setCustomers(data || []);
+    setNotice('Database Connected');
+  }
+
+  loadCustomers();
+}, [session]);
+
+async function save(e) {
+  e.preventDefault();
+
+  const { data, error } = await supabase
+    .from('customers')
+    .insert([form])
+    .select()
+    .single();
+
+  if (error) {
+    alert(error.message);
+    return;
+  }
+
+  setCustomers(prev => [...prev, data]);
+  setForm({name:'',phone:'',area:'',model:''});
+  setShow(false);
+  setNotice('ग्राहक यशस्वीपणे सेव्ह झाला.');
+}
 if (loading) return <div>Loading...</div>;
 
 if (!session) return (
