@@ -1,7 +1,7 @@
 import React, {
   useState, useEffect, useCallback, useRef
 } from 'react';
-
+import PaymentFollowupPanel from './PaymentFollowupPanel.jsx';
 const today = () =>
   new Date(Date.now() + 19800000).toISOString().slice(0, 10);
 
@@ -811,7 +811,7 @@ export default function PaymentsPanel({ supabase }) {
             कोणतीही नोंद सापडली नाही.
           </p>
         )}
-
+<PaymentFollowupPanel supabase={supabase} refreshKey={payments}/>
     </section>
   );
 }
