@@ -6,7 +6,7 @@ import {
   Droplets,ArrowUpRight,Clock3,CheckCircle2,X,
   LogOut,Eye,Pencil,Trash2
 } from 'lucide-react';
-
+import AMCPanel from './AMCPanel.jsx';
 const supabase=createClient(
   import.meta.env.VITE_SUPABASE_URL,
   import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
@@ -1366,7 +1366,9 @@ export default function App(){
             </section>
           }
 
-          {page==='Service History'&&<ServiceHistoryPanel customers={customers}/>}{['AMC & Warranty','Payments'].includes(page)&&
+          {page==='Service History'&&<ServiceHistoryPanel customers={customers}/>}
+{page==='AMC & Warranty'&&<AMCPanel supabase={supabase}/>}
+{page==='Payments'&&
             <section className="panel emptyPanel">
               <div className="emptyIcon"><Wrench/></div>
               <h2>{title?.[1]}</h2>
