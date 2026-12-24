@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import AMCPanel from './AMCPanel.jsx';
 import PaymentsPanel from './PaymentsPanel.jsx';
+import DashboardPanel from './DashboardPanel.jsx';
 const supabase=createClient(
   import.meta.env.VITE_SUPABASE_URL,
   import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
@@ -1366,7 +1367,7 @@ export default function App(){
               </div>
             </section>
           }
-
+{page==='Dashboard'&&<DashboardPanel supabase={supabase}/>}
           {page==='Service History'&&<ServiceHistoryPanel customers={customers}/>}
 {page==='AMC & Warranty'&&<AMCPanel supabase={supabase}/>}
 {page==='Payments'&&<PaymentsPanel supabase={supabase}/>}
