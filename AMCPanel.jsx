@@ -1,0 +1,580 @@
+import React, { useState, useEffect, useCallback } from 'react';
+
+const today = () =>
+  new Date(Date.now() + 19800000).toISOString().slice(0, 10);
+
+const dateText = d =>
+  d ? d.slice(0, 10).split('-').reverse().join('-') : '—';
+
+const money = n =>
+  '₹' + Number(n || 0).toLocaleString('en-IN');
+
+function addDays(date, days) {
+  const d = new Date(date + 'T00:00:00Z');
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+function annualEnd(date) {
+  if (!date) return '';
+  const d = new Date(date + 'T00:00:00Z');
+  if (isNaN(d.getTime())) return '';
+  d.setUTCFullYear(d.getUTCFullYear() + 1);
+  d.setUTCDate(d.getUTCDate() - 1);
+  return d.toISOString().slice(0, 10);
+}
+
+function coverageStatus(start, end) {
+  if (!end) return 'Unknown';
+  if (start && start > today()) return 'Upcoming';
+  if (end < today()) return 'Expired';
+  if (end <= addDays(today(), 30)) return 'Expiring Soon';
+  return 'Active';
+}
+
+async function readAll(makeQuery) {
+  let rows = [];
+  for (let offset = 0; ; offset += 500) {
+    const { data, error } = await makeQuery()
+      .order('id')
+      .range(offset, offset + 499);
+
+    if (error) throw error;
+    rows = rows.concat(data || []);
+    if (!data || data.length < 500) return rows;
+  }
+}
+
+const field = {
+  width: '100%',
+  boxSizing: 'border-box',
+  padding: 11,
+  border: '1px solid #cbd5e1',
+  borderRadius: 8,
+  background: '#fff',
+  color: '#172b4d'
+};
+
+const grid = {
+  display: 'grid',
+  gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))',
+  gap: 12
+};
+
+export default function AMCPanel({ supabase }) {
+  const [customers, setCustomers] = useState([]);
+  const [contracts, setContracts] = useState([]);
+  const [bookings, setBookings] = useState([]);
+  const [tab, setTab] = useState('AMC');
+  const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState('All');
+  const [form, setForm] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [message, setMessage] = useState('');
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError('');
+
+    try {
+      const [c, a, b] = await Promise.all([
+        readAll(() => supabase.from('customers').select(
+          'id,name,phone,area,warranty_start_date,warranty_expiry_date'
+        )),
+        readAll(() => supabase.from('amc_contracts')
+          .select('*').eq('contract_type', 'AMC')),
+        readAll(() => supabase.from('bookings')
+          .select('id,amc_contract_id')
+          .eq('service_status', 'completed')
+          .not('amc_contract_id', 'is', null))
+      ]);
+
+      setCustomers(c);
+      setContracts(a);
+      setBookings(b);
+    } catch (e) {
+      setError(e.message || 'Unable to load records');
+    } finally {
+      setLoading(false);
+    }
+  }, [supabase]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const customerOf = id =>
+    customers.find(c => String(c.id) === String(id));
+
+  const servicesUsed = id =>
+    bookings.filter(b =>
+      String(b.amc_contract_id) === String(id)
+    ).length;
+
+  const match = c =>
+    [c?.name, c?.phone, c?.area]
+      .join(' ')
+      .toLowerCase()
+      .includes(search.trim().toLowerCase());
+
+  function newAMC(previous = null) {
+    const start = previous?.end_date >= today()
+      ? addDays(previous.end_date, 1)
+      : today();
+
+    setError('');
+    setMessage('');
+    setTab('AMC');
+
+    setForm({
+      customer_id: previous?.customer_id || '',
+      start_date: start,
+      amount: previous?.amount ?? '',
+      payment_status: 'Pending',
+      notes: '',
+      id: null
+    });
+  }
+
+  function editAMC(a) {
+    setError('');
+    setMessage('');
+
+    setForm({
+      id: a.id,
+      customer_id: a.customer_id,
+      start_date: a.start_date,
+      end_date: a.end_date,
+      amount: a.amount ?? '',
+      payment_status: a.payment_status || 'Pending',
+      notes: a.notes || ''
+    });
+  }
+
+  function change(key, value) {
+    setForm(f => ({ ...f, [key]: value }));
+  }
+
+  const end = form
+    ? (form.id ? form.end_date : annualEnd(form.start_date))
+    : '';
+
+  async function save(e) {
+    e.preventDefault();
+    if (busy || loading || !form) return;
+
+    setError('');
+    setMessage('');
+
+    const amount = Number(form.amount);
+
+    if (!form.customer_id || !form.start_date || !end ||
+        form.amount === '' ||
+        !Number.isFinite(amount) || amount < 0) {
+      setError('कृपया योग्य माहिती भरा.');
+      return;
+    }
+
+    setBusy(true);
+
+    try {
+      const payment = {
+        amount,
+        payment_status: form.payment_status,
+        notes: form.notes.trim()
+      };
+
+      if (form.id) {
+        const { error } = await supabase
+          .from('amc_contracts')
+          .update(payment)
+          .eq('id', form.id)
+          .select('id')
+          .single();
+
+        if (error) throw error;
+
+      } else {
+        const { data: customer, error: ce } = await supabase
+          .from('customers')
+          .select('id,warranty_expiry_date')
+          .eq('id', form.customer_id)
+          .single();
+
+        if (ce) throw ce;
+
+        if (customer.warranty_expiry_date &&
+            customer.warranty_expiry_date >= form.start_date) {
+          throw new Error(
+            'Warranty संपल्यानंतर AMC सुरू करा.'
+          );
+        }
+
+        const { data: overlap, error: oe } = await supabase
+          .from('amc_contracts')
+          .select('id')
+          .eq('customer_id', form.customer_id)
+          .eq('contract_type', 'AMC')
+          .lte('start_date', end)
+          .gte('end_date', form.start_date)
+          .limit(1);
+
+        if (oe) throw oe;
+
+        if (overlap?.length) {
+          throw new Error(
+            'या कालावधीत ग्राहकाचा AMC आधीच आहे.'
+          );
+        }
+
+        const { error } = await supabase
+          .from('amc_contracts')
+          .insert({
+            ...payment,
+            customer_id: form.customer_id,
+            contract_type: 'AMC',
+            start_date: form.start_date,
+            end_date: end,
+            included_services: 2
+          })
+          .select('id')
+          .single();
+
+        if (error) throw error;
+      }
+
+      setForm(null);
+      setMessage('AMC माहिती यशस्वीपणे सेव्ह झाली.');
+      await load();
+
+    } catch (e) {
+      setError(e.message || 'AMC save failed');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const amcRows = contracts.map(a => ({
+    ...a,
+    customer: customerOf(a.customer_id),
+    status: coverageStatus(a.start_date, a.end_date)
+  }));
+
+  const warrantyRows = customers
+    .filter(c => c.warranty_expiry_date)
+    .map(c => ({
+      id: c.id,
+      customer: c,
+      start_date: c.warranty_start_date,
+      end_date: c.warranty_expiry_date,
+      status: coverageStatus(
+        c.warranty_start_date,
+        c.warranty_expiry_date
+      )
+    }));
+
+  const allRows = tab === 'AMC' ? amcRows : warrantyRows;
+
+  const rows = allRows
+    .filter(a => match(a.customer))
+    .filter(a => filter === 'All' || a.status === filter)
+    .sort((a, b) =>
+      String(a.end_date || '').localeCompare(
+        String(b.end_date || '')
+      )
+    );
+
+  const colors = {
+    Active: '#15803d',
+    'Expiring Soon': '#c2410c',
+    Expired: '#b91c1c',
+    Upcoming: '#1d4ed8',
+    Unknown: '#64748b'
+  };
+
+  const cell = {
+    padding: '12px 10px',
+    whiteSpace: 'nowrap',
+    borderBottom: '1px solid #e2e8f0'
+  };
+
+  return (
+    <section className="panel">
+      <div style={{
+        display: 'flex', alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 10, flexWrap: 'wrap'
+      }}>
+        <h2 style={{ margin: 0 }}>AMC & Warranty</h2>
+        <button className="primary"
+          type="button"
+          disabled={loading || busy}
+          onClick={() => newAMC()}>
+          + New AMC
+        </button>
+      </div>
+
+      <div style={{
+        display: 'flex', gap: 8,
+        flexWrap: 'wrap', margin: '18px 0'
+      }}>
+        {['AMC', 'Warranty'].map(t => (
+          <button key={t} type="button"
+            className={tab === t ? 'primary' : ''}
+            onClick={() => {
+              setTab(t);
+              setFilter('All');
+            }}>
+            {t}
+          </button>
+        ))}
+
+        <button type="button"
+          onClick={load}
+          disabled={loading || busy}>
+          Refresh
+        </button>
+      </div>
+
+      <div style={grid}>
+        {['Active', 'Expiring Soon', 'Expired', 'Upcoming']
+          .map(s => (
+            <div key={s} style={{
+              padding: 16,
+              border: '1px solid #dbeafe',
+              borderRadius: 10,
+              background: '#f8fafc',
+              color: colors[s]
+            }}>
+              <small>{s}</small>
+              <h2>{allRows.filter(a => a.status === s).length}</h2>
+            </div>
+          ))}
+      </div>
+
+      <div style={{ ...grid, margin: '18px 0' }}>
+        <input
+          style={field}
+          placeholder="ग्राहक नाव / फोन / एरिया शोधा..."
+          value={search}
+          onChange={e => setSearch(e.target.value)}
+        />
+
+        <select style={field} value={filter}
+          onChange={e => setFilter(e.target.value)}>
+          {['All', 'Active', 'Expiring Soon',
+            'Expired', 'Upcoming', 'Unknown'].map(s => (
+            <option key={s}>{s}</option>
+          ))}
+        </select>
+      </div>
+
+      {error && (
+        <p role="alert" style={{ color: '#b91c1c' }}>
+          {error}
+        </p>
+      )}
+
+      {message && (
+        <p style={{ color: '#15803d' }}>{message}</p>
+      )}
+
+      {form && (
+        <form onSubmit={save} style={{
+          padding: 18,
+          border: '1px solid #bfdbfe',
+          borderRadius: 12,
+          marginBottom: 20,
+          background: '#f8fafc'
+        }}>
+          <h3>{form.id ? 'Edit AMC' : 'New / Renew AMC'}</h3>
+
+          <div style={grid}>
+            <label>
+              ग्राहक / Customer
+              <select style={field}
+                required
+                disabled={busy || !!form.id}
+                value={form.customer_id}
+                onChange={e => change(
+                  'customer_id', e.target.value
+                )}>
+                <option value="">Select Customer</option>
+                {customers.map(c => (
+                  <option key={c.id} value={c.id}>
+                    {c.name} - {c.phone}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label>
+              AMC Start Date
+              <input style={field}
+                type="date" required
+                min="2000-01-01" max="2098-12-31"
+                disabled={busy || !!form.id}
+                value={form.start_date || ''}
+                onChange={e => change(
+                  'start_date', e.target.value
+                )}
+              />
+            </label>
+
+            <label>
+              AMC End Date
+              <input style={field}
+                value={dateText(end)} readOnly />
+            </label>
+
+            <label>
+              Included Services
+              <input style={field} value="2" readOnly />
+            </label>
+
+            <label>
+              AMC Amount (₹)
+              <input style={field}
+                type="number" min="0"
+                step="0.01" required disabled={busy}
+                value={form.amount}
+                onChange={e => change(
+                  'amount', e.target.value
+                )}
+              />
+            </label>
+
+            <label>
+              Payment Status
+              <select style={field}
+                disabled={busy}
+                value={form.payment_status}
+                onChange={e => change(
+                  'payment_status', e.target.value
+                )}>
+                <option>Pending</option>
+                <option>Partial</option>
+                <option>Paid</option>
+              </select>
+            </label>
+          </div>
+
+          <label style={{
+            display: 'block', marginTop: 12
+          }}>
+            Notes
+            <textarea style={field}
+              disabled={busy}
+              value={form.notes}
+              onChange={e => change(
+                'notes', e.target.value
+              )}
+            />
+          </label>
+
+          <div style={{
+            display: 'flex', gap: 10,
+            justifyContent: 'flex-end', marginTop: 12
+          }}>
+            <button type="button" disabled={busy}
+              onClick={() => setForm(null)}>
+              Cancel
+            </button>
+            <button className="primary"
+              disabled={busy || loading} type="submit">
+              {busy ? 'Saving...' : 'Save AMC'}
+            </button>
+          </div>
+        </form>
+      )}
+
+      {loading ? <p>Loading records...</p> : (
+        <div style={{ overflowX: 'auto' }}>
+          <table style={{
+            width: '100%',
+            borderCollapse: 'collapse',
+            textAlign: 'left'
+          }}>
+            <thead>
+              <tr>
+                {['Customer', 'Phone', 'Start Date',
+                  'Expiry Date', 'Status'].map(h => (
+                  <th style={cell} key={h}>{h}</th>
+                ))}
+
+                {tab === 'AMC' &&
+                  ['Amount', 'Payment', 'Total Services',
+                    'Completed', 'Remaining', 'Actions']
+                    .map(h => (
+                      <th style={cell} key={h}>{h}</th>
+                    ))
+                }
+              </tr>
+            </thead>
+
+            <tbody>
+              {rows.map(a => (
+                <tr key={a.id}>
+                  <td style={cell}>
+                    <b>{a.customer?.name || 'Unknown'}</b>
+                  </td>
+                  <td style={cell}>
+                    {a.customer?.phone || '—'}
+                  </td>
+                  <td style={cell}>{dateText(a.start_date)}</td>
+                  <td style={cell}>{dateText(a.end_date)}</td>
+                  <td style={{
+                    ...cell, color: colors[a.status]
+                  }}>
+                    <b>{a.status}</b>
+                  </td>
+
+                  {tab === 'AMC' && (
+                    <>
+                      <td style={cell}>{money(a.amount)}</td>
+                      <td style={cell}>
+                        {a.payment_status || '—'}
+                      </td>
+                      <td style={cell}>{a.included_services}</td>
+                      <td style={cell}>{servicesUsed(a.id)}</td>
+                      <td style={cell}>
+                        <b>{Math.max(
+                          0,
+                          a.included_services - servicesUsed(a.id)
+                        )}</b>
+                      </td>
+                      <td style={cell}>
+                        <div style={{
+                          display: 'flex', gap: 6
+                        }}>
+                          <button type="button"
+                            disabled={busy}
+                            onClick={() => editAMC(a)}>
+                            Edit
+                          </button>
+                          <button type="button"
+                            disabled={busy}
+                            onClick={() => newAMC(a)}>
+                            Renew
+                          </button>
+                        </div>
+                      </td>
+                    </>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+
+          {!rows.length && (
+            <p style={{ padding: 15 }}>
+              कोणतीही नोंद सापडली नाही.
+            </p>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
