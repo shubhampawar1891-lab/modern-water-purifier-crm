@@ -9,6 +9,7 @@ import {
 import AMCPanel from './AMCPanel.jsx';
 import PaymentsPanel from './PaymentsPanel.jsx';
 import DashboardPanel from './DashboardPanel.jsx';
+import StaffPanel, { useCRMRole } from './StaffPanel.jsx';
 const supabase=createClient(
   import.meta.env.VITE_SUPABASE_URL,
   import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
@@ -971,7 +972,26 @@ export default function App(){
       ['Notes',r.notes]
     ].map(([a,b])=>[a,b??'—']);
   }
+const crmAccess = useCRMRole(supabase, session);
 
+  if (session && crmAccess.loading) {
+    return <div>Checking permissions...</div>;
+  }
+
+  if (session && (crmAccess.error ||
+      !['owner','manager','staff'].includes(crmAccess.role))) {
+    return (
+      <div style={{padding:24}}>
+        <h3>Access denied / प्रवेश नाही</h3>
+        <button onClick={logout}>Logout</button>
+        <button onClick={()=>window.location.reload()}>Retry</button>
+      </div>
+    );
+  }
+
+  if (session && crmAccess.role === 'staff') {
+    return <StaffPanel key={session.user.id} supabase={supabase} onLogout={logout}/>;
+  }
   if(loading)return <div>Loading...</div>;
 
   if(!session)return(
