@@ -22,6 +22,7 @@ const nav=[
   ['Technicians','Technicians',UserCog]
 ];
 
+
 const customerForm={
   name:'',
   phone:'',
@@ -1365,7 +1366,7 @@ export default function App(){
             </section>
           }
 
-          {['Service History','AMC & Warranty','Payments'].includes(page)&&
+          {page==='Service History'&&<ServiceHistoryPanel customers={customers}/>}{['AMC & Warranty','Payments'].includes(page)&&
             <section className="panel emptyPanel">
               <div className="emptyIcon"><Wrench/></div>
               <h2>{title?.[1]}</h2>
@@ -1586,5 +1587,350 @@ export default function App(){
         </Modal>
       }
     </div>
+  );
+}
+function ServiceHistoryPanel({customers}){
+
+  const [history,setHistory]=useState([]);
+  const [search,setSearch]=useState('');
+  const [filter,setFilter]=useState('');
+  const [selected,setSelected]=useState(null);
+  const [mode,setMode]=useState('');
+  const [form,setForm]=useState({});
+  const [busy,setBusy]=useState(false);
+  const [loading,setLoading]=useState(true);
+  const [error,setError]=useState('');
+  const [message,setMessage]=useState('');
+
+  useEffect(()=>{
+    let cancelled=false;
+
+    async function load(){
+      try{
+        const rows=await loadRows('service_history');
+
+        if(!cancelled)setHistory(rows);
+
+      }catch(err){
+        if(!cancelled)setError(err.message);
+      }finally{
+        if(!cancelled)setLoading(false);
+      }
+    }
+
+    load();
+
+    return ()=>{cancelled=true;};
+  },[]);
+
+  const customer=id=>customers.find(
+    c=>String(c.id)===String(id)
+  );
+
+  const filtered=history.filter(h=>{
+    const c=customer(h.customer_id);
+
+    const text=[
+      c?.name,c?.phone,c?.area,
+      h.service_type,h.technician_name,
+      h.work_done,h.parts_replaced,
+      h.problem_reported,h.notes
+    ].filter(Boolean).join(' ').toLowerCase();
+
+    return text.includes(search.toLowerCase())
+      &&(!filter||h.service_type===filter);
+  }).sort((a,b)=>
+    String(b.service_date||'').localeCompare(
+      String(a.service_date||'')
+    )
+  );
+
+  function view(row){
+    setSelected(row);
+    setMode('view');
+  }
+
+  function edit(row){
+    setSelected(row);
+    setForm({
+      problem_reported:row.problem_reported||'',
+      work_done:row.work_done||'',
+      parts_replaced:row.parts_replaced||'',
+      next_service_date:row.next_service_date||'',
+      notes:row.notes||''
+    });
+    setMode('edit');
+  }
+
+  function close(){
+    if(busy)return;
+    setSelected(null);
+    setMode('');
+  }
+
+  function change(name,value){
+    setForm(prev=>({...prev,[name]:value}));
+  }
+
+  async function saveHistory(e){
+    e.preventDefault();
+
+    if(busy||!selected)return;
+
+    if(form.next_service_date&&(
+      !validDate(form.next_service_date)
+      ||form.next_service_date>maxDate
+      ||(
+        selected.service_date
+        &&form.next_service_date<selected.service_date
+      )
+    )){
+      alert('Next Service Date तपासा.');
+      return;
+    }
+
+    setBusy(true);
+
+    try{
+      const {data,error}=await supabase
+        .from('service_history')
+        .update({
+          ...form,
+          next_service_date:form.next_service_date||null
+        })
+        .eq('id',selected.id)
+        .select()
+        .single();
+
+      if(error)throw error;
+
+      setHistory(prev=>prev.map(
+        h=>h.id===data.id?data:h
+      ));
+
+      setMessage('Service History अपडेट झाली.');
+      setSelected(null);
+      setMode('');
+
+    }catch(err){
+      alert(err.message);
+    }finally{
+      setBusy(false);
+    }
+  }
+
+  const types=[...new Set(
+    history.map(h=>h.service_type).filter(Boolean)
+  )];
+
+  const c=customer(selected?.customer_id);
+
+  return(
+    <section className="panel">
+
+      <div className="panelHead">
+        <h2>सेवा इतिहास / Service History</h2>
+      </div>
+
+      <p style={{color:'#15803d'}}>
+        Completed Bookings ची नोंद येथे आपोआप तयार होते.
+      </p>
+
+      {message&&<div className="notice">{message}</div>}
+
+      <div className="search">
+        <Search size={17}/>
+        <input
+          placeholder="Customer / Technician / Service शोधा..."
+          value={search}
+          onChange={e=>setSearch(e.target.value)}/>
+      </div>
+
+      <select
+        style={{
+          ...fieldStyle,
+          maxWidth:250,
+          marginBottom:15
+        }}
+        value={filter}
+        onChange={e=>setFilter(e.target.value)}>
+
+        <option value="">All Services</option>
+
+        {types.map(type=>(
+          <option key={type} value={type}>
+            {type}
+          </option>
+        ))}
+      </select>
+
+      {loading&&<p>Loading Service History...</p>}
+
+      {error&&<p style={{color:'#dc2626'}}>{error}</p>}
+
+      <div className="tableWrap"
+        style={{overflowX:'auto'}}>
+
+        <table style={{
+          minWidth:1100,color:'#111827'
+        }}>
+
+          <thead>
+            <tr>
+              <th>Booking ID</th>
+              <th>Customer</th>
+              <th>Service Date</th>
+              <th>Service Type</th>
+              <th>Technician</th>
+              <th>Charge</th>
+              <th>Paid</th>
+              <th>Pending</th>
+              <th>Next Service</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            {filtered.map(h=>(
+              <tr key={h.id}>
+
+                <td>{h.booking_id?'#'+h.booking_id:'—'}</td>
+
+                <td>
+                  <b>{customer(h.customer_id)?.name||'—'}</b>
+                  <div style={{fontSize:12}}>
+                    {customer(h.customer_id)?.phone}
+                  </div>
+                </td>
+
+                <td>{formatDate(h.service_date)}</td>
+                <td>{h.service_type||'—'}</td>
+                <td>{h.technician_name||'—'}</td>
+                <td>{money(h.service_charge)}</td>
+
+                <td style={{color:'#15803d'}}>
+                  {money(h.paid_amount)}
+                </td>
+
+                <td style={{color:'#dc2626'}}>
+                  {money(h.pending_amount)}
+                </td>
+
+                <td>{formatDate(h.next_service_date)}</td>
+
+                <td>
+                  <Actions
+                    onView={()=>view(h)}
+                    onEdit={()=>edit(h)}
+                    disabled={busy}
+                  />
+                </td>
+
+              </tr>
+            ))}
+          </tbody>
+        </table>
+
+        {!loading&&!error&&!filtered.length&&
+          <div className="empty">
+            सेवा इतिहास सापडला नाही.
+          </div>
+        }
+      </div>
+
+      {mode==='view'&&selected&&
+        <Modal
+          title="Service Details"
+          onClose={close}>
+
+          <Details items={[
+            ['Booking ID',selected.booking_id],
+            ['Customer',c?.name],
+            ['Phone',c?.phone],
+            ['Service Date',formatDate(selected.service_date)],
+            ['Service Type',selected.service_type],
+            ['Technician',selected.technician_name],
+            ['Problem Reported',selected.problem_reported],
+            ['Work Done',selected.work_done],
+            ['Parts Replaced',selected.parts_replaced],
+            ['Service Charge',money(selected.service_charge)],
+            ['Paid Amount',money(selected.paid_amount)],
+            ['Pending Amount',money(selected.pending_amount)],
+            ['Next Service',formatDate(selected.next_service_date)],
+            ['Notes',selected.notes]
+          ].map(([a,b])=>[a,b||'—'])}/>
+
+          <div className="actions">
+            <button onClick={close}>Close</button>
+
+            <button className="primary"
+              onClick={()=>edit(selected)}>
+              Edit
+            </button>
+          </div>
+        </Modal>
+      }
+
+      {mode==='edit'&&selected&&
+        <Modal
+          title="Edit Service History"
+          onClose={close}
+          onSubmit={saveHistory}
+          busy={busy}>
+
+          <Field
+            label="ग्राहकाने सांगितलेला प्रॉब्लेम"
+            name="problem_reported"
+            type="textarea"
+            value={form.problem_reported}
+            onChange={change}/>
+
+          <Field
+            label="केलेले काम / Work Done"
+            name="work_done"
+            type="textarea"
+            value={form.work_done}
+            onChange={change}/>
+
+          <Field
+            label="बदललेले पार्ट्स / Parts Replaced"
+            name="parts_replaced"
+            type="textarea"
+            value={form.parts_replaced}
+            onChange={change}/>
+
+          <Field
+            label="Next Service Date"
+            name="next_service_date"
+            type="date"
+            min={selected.service_date||minDate}
+            max={maxDate}
+            value={form.next_service_date}
+            onChange={change}/>
+
+          <Field
+            label="Notes"
+            name="notes"
+            type="textarea"
+            value={form.notes}
+            onChange={change}/>
+
+          <div className="actions">
+            <button type="button"
+              onClick={close}
+              disabled={busy}>
+              Cancel
+            </button>
+
+            <button className="primary"
+              type="submit"
+              disabled={busy}>
+              {busy?'Saving...':'Update History'}
+            </button>
+          </div>
+        </Modal>
+      }
+
+    </section>
   );
 }
