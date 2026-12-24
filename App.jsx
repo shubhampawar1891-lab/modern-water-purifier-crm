@@ -7,6 +7,7 @@ import {
   LogOut,Eye,Pencil,Trash2
 } from 'lucide-react';
 import AMCPanel from './AMCPanel.jsx';
+import PaymentsPanel from './PaymentsPanel.jsx';
 const supabase=createClient(
   import.meta.env.VITE_SUPABASE_URL,
   import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
@@ -1368,13 +1369,7 @@ export default function App(){
 
           {page==='Service History'&&<ServiceHistoryPanel customers={customers}/>}
 {page==='AMC & Warranty'&&<AMCPanel supabase={supabase}/>}
-{page==='Payments'&&
-            <section className="panel emptyPanel">
-              <div className="emptyIcon"><Wrench/></div>
-              <h2>{title?.[1]}</h2>
-              <p>या विभागाचे काम पुढील टप्प्यात जोडू.</p>
-            </section>
-          }
+{page==='Payments'&&<PaymentsPanel supabase={supabase}/>}
 
           <footer>
             © 2026 Modern Water Purifier
