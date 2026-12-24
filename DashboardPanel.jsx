@@ -1,0 +1,587 @@
+import React, { useState, useEffect } from 'react';
+
+const today = () =>
+  new Date(Date.now() + 19800000)
+    .toISOString().slice(0, 10);
+
+const addDays = (date, days) => {
+  const d = new Date(date + 'T00:00:00Z');
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+};
+
+const money = n =>
+  '₹' + Number(n || 0).toLocaleString('en-IN', {
+    maximumFractionDigits: 2
+  });
+
+const dateText = d =>
+  d ? d.slice(0, 10).split('-').reverse().join('-') : '—';
+
+const num = n => Math.round(Number(n || 0) * 100);
+
+const total = rows =>
+  rows.reduce((s, r) => s + num(r.amount), 0) / 100;
+
+const day = d => d ? String(d).slice(0, 10) : '';
+
+const box = {
+  border: '1px solid #dbe5ee',
+  borderRadius: 12,
+  padding: 16,
+  background: '#f8fafc'
+};
+
+const grid = {
+  display: 'grid',
+  gridTemplateColumns: 'repeat(auto-fit,minmax(170px,1fr))',
+  gap: 12,
+  marginBottom: 20
+};
+
+const cell = {
+  padding: 12,
+  textAlign: 'left',
+  borderBottom: '1px solid #e2e8f0'
+};
+
+function Card({ label, value, color = '#075985' }) {
+  return (
+    <div style={box}>
+      <div style={{ color: '#475569', fontSize: 13 }}>
+        {label}
+      </div>
+      <div style={{
+        fontSize: 25,
+        fontWeight: 700,
+        color,
+        marginTop: 6
+      }}>
+        {value}
+      </div>
+    </div>
+  );
+}
+
+function Table({ title, headers, rows, empty }) {
+  return (
+    <section style={{ ...box, marginBottom: 18 }}>
+      <h3 style={{ marginTop: 0 }}>{title} ({rows.length})</h3>
+      <div style={{ overflow: 'auto', maxHeight: 420 }}>
+        <table style={{
+          width: '100%',
+          borderCollapse: 'collapse',
+          fontSize: 13
+        }}>
+          <thead>
+            <tr>
+              {headers.map((h, i) => (
+                <th key={i} style={cell}>{h}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r, i) => (
+              <tr key={i}>
+                {r.map((v, j) => (
+                  <td key={j} style={cell}>{v}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {!rows.length && (
+          <p style={{ color: '#64748b' }}>{empty}</p>
+        )}
+      </div>
+    </section>
+  );
+}
+
+async function readAll(supabase, table, columns) {
+  let rows = [];
+  let from = 0;
+  const size = 500;
+
+  while (true) {
+    const { data, error } = await supabase
+      .from(table)
+      .select(columns)
+      .order('id', { ascending: true })
+      .range(from, from + size - 1);
+
+    if (error) throw error;
+
+    rows = rows.concat(data || []);
+
+    if (!data || data.length < size) break;
+
+    from += size;
+  }
+
+  return rows;
+}
+
+export default function DashboardPanel({ supabase }) {
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  async function load() {
+    setLoading(true);
+    setError('');
+
+    try {
+      const [
+        customers,
+        bookings,
+        amcs,
+        technicians,
+        payments,
+        expenses,
+        history
+      ] = await Promise.all([
+        readAll(supabase, 'customers',
+          'id,name,area,warranty_expiry_date,next_service_date'),
+
+        readAll(supabase, 'bookings',
+          'id,customer_id,technician_id,work_type,scheduled_date,service_status,completed_date,service_charge,paid_amount,payment_due_date,payment_followup_date'),
+
+        readAll(supabase, 'amc_contracts',
+          'id,customer_id,contract_type,start_date,end_date,amount,paid_amount,payment_due_date,payment_followup_date'),
+
+        readAll(supabase, 'technicians',
+          'id,technician_name'),
+
+        readAll(supabase, 'payments',
+          'id,amount,payment_date'),
+
+        readAll(supabase, 'expenses',
+          'id,amount,expense_date'),
+
+        readAll(supabase, 'service_history',
+          'id,customer_id,service_date,next_service_date')
+      ]);
+
+      setData({
+        customers, bookings, amcs, technicians,
+        payments, expenses, history
+      });
+
+    } catch (e) {
+      setError(e.message || 'Dashboard load failed');
+      setData(null);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    load();
+  }, [supabase]);
+
+  if (loading) {
+    return (
+      <section className="panel">
+        Dashboard लोड होत आहे...
+      </section>
+    );
+  }
+
+  if (error || !data) {
+    return (
+      <section className="panel">
+        <p style={{ color: '#b91c1c' }}>{error}</p>
+        <button onClick={load}>Retry</button>
+      </section>
+    );
+  }
+
+  const {
+    customers, bookings, amcs, technicians,
+    payments, expenses, history
+  } = data;
+
+  const now = today();
+  const tomorrow = addDays(now, 1);
+  const next3 = addDays(now, 3);
+  const next7 = addDays(now, 7);
+  const next30 = addDays(now, 30);
+  const month = now.slice(0, 7);
+
+  const customerMap = new Map(
+    customers.map(c => [String(c.id), c])
+  );
+
+  const techMap = new Map(
+    technicians.map(t => [String(t.id), t.technician_name])
+  );
+
+  const customerName = id =>
+    customerMap.get(String(id))?.name || 'Unknown';
+
+  const techName = id =>
+    id ? techMap.get(String(id)) || 'Unknown' : 'Not Assigned';
+
+  const status = b =>
+    String(b.service_status || '').toLowerCase();
+
+  const open = bookings.filter(b =>
+    ['pending', 'in_progress'].includes(status(b))
+  );
+
+  const todayJobs = open.filter(b =>
+    day(b.scheduled_date) === now
+  );
+
+  const tomorrowJobs = open.filter(b =>
+    day(b.scheduled_date) === tomorrow
+  );
+
+  const lateJobs = open.filter(b =>
+    day(b.scheduled_date) && day(b.scheduled_date) < now
+  );
+
+  const completedToday = bookings.filter(b =>
+    status(b) === 'completed' &&
+    day(b.completed_date) === now
+  );
+
+  const pending = open.filter(b => status(b) === 'pending');
+
+  const inProgress = open.filter(b =>
+    status(b) === 'in_progress'
+  );
+
+  const upcomingJobs = open.filter(b =>
+    day(b.scheduled_date) &&
+    day(b.scheduled_date) <= next7
+  ).sort((a, b) =>
+    day(a.scheduled_date).localeCompare(day(b.scheduled_date))
+  );
+
+  const activeAmcs = amcs.filter(a =>
+    String(a.contract_type).toUpperCase() === 'AMC' &&
+    day(a.start_date) && day(a.start_date) <= now &&
+    day(a.end_date) >= now
+  );
+
+  const expiringAmcs = activeAmcs.filter(a =>
+    day(a.end_date) <= next30
+  ).sort((a, b) =>
+    day(a.end_date).localeCompare(day(b.end_date))
+  );
+
+  const expiringWarranty = customers.filter(c =>
+    day(c.warranty_expiry_date) >= now &&
+    day(c.warranty_expiry_date) <= next30
+  ).sort((a, b) =>
+    day(a.warranty_expiry_date).localeCompare(
+      day(b.warranty_expiry_date)
+    )
+  );
+
+  const incomeToday = total(payments.filter(p =>
+    day(p.payment_date) === now
+  ));
+
+  const expenseToday = total(expenses.filter(e =>
+    day(e.expense_date) === now
+  ));
+
+  const incomeMonth = total(payments.filter(p =>
+    day(p.payment_date).startsWith(month) &&
+    day(p.payment_date) <= now
+  ));
+
+  const expenseMonth = total(expenses.filter(e =>
+    day(e.expense_date).startsWith(month) &&
+    day(e.expense_date) <= now
+  ));
+
+  const dueRows = [
+    ...bookings.filter(b =>
+      status(b) !== 'cancelled'
+    ).map(b => ({
+      customer: b.customer_id,
+      type: b.work_type + ' #' + b.id,
+      pending: (num(b.service_charge) -
+                num(b.paid_amount)) / 100,
+      due: day(b.payment_due_date),
+      followup: day(b.payment_followup_date)
+    })),
+
+    ...amcs.filter(a =>
+      String(a.contract_type).toUpperCase() === 'AMC'
+    ).map(a => ({
+      customer: a.customer_id,
+      type: 'AMC #' + a.id,
+      pending: (num(a.amount) -
+                num(a.paid_amount)) / 100,
+      due: day(a.payment_due_date),
+      followup: day(a.payment_followup_date)
+    }))
+  ].filter(r => r.pending > 0).map(r => {
+    const reminder = [r.due, r.followup]
+      .filter(Boolean).sort()[0] || '';
+
+    const state =
+      !reminder ? 'Date Not Set' :
+      reminder < now ? 'Overdue' :
+      reminder === now ? 'Due Today' :
+      reminder <= next3 ? 'Upcoming' :
+      'Scheduled';
+
+    return { ...r, reminder, state };
+  });
+
+  const allDue = dueRows.reduce(
+    (s, r) => s + num(r.pending), 0
+  ) / 100;
+
+  const overdue = dueRows.filter(r =>
+    r.state === 'Overdue'
+  );
+
+  const dueToday = dueRows.filter(r =>
+    r.state === 'Due Today'
+  );
+
+  const paymentAlerts = dueRows.filter(r =>
+    ['Overdue', 'Due Today', 'Upcoming'].includes(r.state)
+  ).sort((a, b) => a.reminder.localeCompare(b.reminder));
+
+  const latestHistory = new Map();
+
+  history.forEach(h => {
+    const id = String(h.customer_id);
+    const previous = latestHistory.get(id);
+
+    if (!previous ||
+      day(h.service_date) >= day(previous.service_date)) {
+      latestHistory.set(id, h);
+    }
+  });
+
+  const latestCompleted = new Map();
+
+  bookings.filter(b =>
+    status(b) === 'completed'
+  ).forEach(b => {
+    const id = String(b.customer_id);
+    const d = day(b.completed_date);
+
+    if (d > (latestCompleted.get(id) || '')) {
+      latestCompleted.set(id, d);
+    }
+  });
+
+  const serviceReminders = customers.map(c => {
+    const id = String(c.id);
+    const h = latestHistory.get(id);
+    const d = day(h?.next_service_date || c.next_service_date);
+
+    const lastService = [
+      day(h?.service_date),
+      latestCompleted.get(id) || ''
+    ].sort().pop();
+
+    const alreadyBooked = open.some(b =>
+      String(b.customer_id) === id &&
+      day(b.scheduled_date) === d
+    );
+
+    return {
+      name: c.name,
+      area: c.area,
+      date: d,
+      valid: d && d > lastService && !alreadyBooked
+    };
+  }).filter(r =>
+    r.valid && r.date <= next7
+  ).sort((a, b) => a.date.localeCompare(b.date));
+
+  const techWork = new Map();
+
+  open.forEach(b => {
+    const key = String(b.technician_id || 'none');
+
+    if (!techWork.has(key)) {
+      techWork.set(key, {
+        name: techName(b.technician_id),
+        pending: 0,
+        progress: 0
+      });
+    }
+
+    const row = techWork.get(key);
+
+    if (status(b) === 'pending') row.pending++;
+    if (status(b) === 'in_progress') row.progress++;
+  });
+
+  return (
+    <section className="panel">
+
+      <div style={{
+        display: 'flex',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        flexWrap: 'wrap',
+        gap: 10,
+        marginBottom: 18
+      }}>
+        <div>
+          <h2 style={{ margin: 0 }}>Smart Dashboard</h2>
+          <p style={{ color: '#64748b' }}>
+            आजची तारीख: {dateText(now)}
+          </p>
+        </div>
+
+        <button onClick={load} style={{
+          padding: '10px 18px',
+          border: 0,
+          borderRadius: 8,
+          background: '#0284c7',
+          color: 'white',
+          cursor: 'pointer'
+        }}>
+          Refresh Dashboard
+        </button>
+      </div>
+
+      <h3>आजचे काम / Service Overview</h3>
+
+      <div style={grid}>
+        <Card label="एकूण ग्राहक" value={customers.length}/>
+        <Card label="आजची बाकी कामे" value={todayJobs.length}/>
+        <Card label="उद्याची कामे" value={tomorrowJobs.length}/>
+        <Card label="तारीख उलटलेली कामे"
+          value={lateJobs.length} color="#b91c1c"/>
+        <Card label="Pending Bookings" value={pending.length}/>
+        <Card label="In Progress" value={inProgress.length}/>
+        <Card label="आज पूर्ण झालेली कामे"
+          value={completedToday.length} color="#15803d"/>
+      </div>
+
+      <h3>AMC & Warranty</h3>
+
+      <div style={grid}>
+        <Card label="Active AMC" value={activeAmcs.length}/>
+        <Card label="AMC Expiring - 30 Days"
+          value={expiringAmcs.length} color="#b45309"/>
+        <Card label="Warranty Expiring - 30 Days"
+          value={expiringWarranty.length} color="#b45309"/>
+      </div>
+
+      <h3>पेमेंट रिमाइंडर / Payment Alerts</h3>
+
+      <div style={grid}>
+        <Card label="एकूण येणे बाकी"
+          value={money(allDue)} color="#b91c1c"/>
+        <Card label="Overdue Reminders"
+          value={overdue.length} color="#b91c1c"/>
+        <Card label="आजचे Payment Follow-up"
+          value={dueToday.length} color="#b45309"/>
+      </div>
+
+      <h3>आजचा हिशोब / Today</h3>
+
+      <div style={grid}>
+        <Card label="आजची जमा"
+          value={money(incomeToday)} color="#15803d"/>
+        <Card label="आजचा खर्च"
+          value={money(expenseToday)} color="#b91c1c"/>
+        <Card label="निव्वळ जमा - खर्च"
+          value={money((num(incomeToday) -
+            num(expenseToday)) / 100)}/>
+      </div>
+
+      <h3>या महिन्याचा हिशोब / This Month</h3>
+
+      <div style={grid}>
+        <Card label="महिन्याची जमा"
+          value={money(incomeMonth)} color="#15803d"/>
+        <Card label="महिन्याचा खर्च"
+          value={money(expenseMonth)} color="#b91c1c"/>
+        <Card label="निव्वळ जमा - खर्च"
+          value={money((num(incomeMonth) -
+            num(expenseMonth)) / 100)}/>
+      </div>
+
+      <Table
+        title="Payment Follow-up"
+        headers={['Customer','Type','Pending','Follow-up','Status']}
+        rows={paymentAlerts.map(r => [
+          customerName(r.customer),
+          r.type,
+          money(r.pending),
+          dateText(r.reminder),
+          r.state
+        ])}
+        empty="सध्या तातडीचे पेमेंट रिमाइंडर नाहीत."
+      />
+
+      <Table
+        title="बाकी व पुढील 7 दिवसांच्या Bookings"
+        headers={['Customer','Work','Service Date','Technician','Status']}
+        rows={upcomingJobs.map(b => [
+          customerName(b.customer_id),
+          b.work_type,
+          dateText(b.scheduled_date),
+          techName(b.technician_id),
+          status(b) === 'in_progress' ? 'In Progress' : 'Pending'
+        ])}
+        empty="कोणतीही नियोजित बाकी बुकिंग नाही."
+      />
+
+      <Table
+        title="Service Reminders - पुढील 7 दिवस"
+        headers={['Customer','Area','Service Date','Status']}
+        rows={serviceReminders.map(r => [
+          r.name,
+          r.area || '—',
+          dateText(r.date),
+          r.date < now ? 'Overdue' :
+          r.date === now ? 'Today' : 'Upcoming'
+        ])}
+        empty="सध्या सर्व्हिस रिमाइंडर नाहीत."
+      />
+
+      <Table
+        title="AMC Expiry - पुढील 30 दिवस"
+        headers={['Customer','Expiry Date','AMC Amount']}
+        rows={expiringAmcs.map(a => [
+          customerName(a.customer_id),
+          dateText(a.end_date),
+          money(a.amount)
+        ])}
+        empty="पुढील 30 दिवसांत AMC संपत नाही."
+      />
+
+      <Table
+        title="Warranty Expiry - पुढील 30 दिवस"
+        headers={['Customer','Area','Expiry Date']}
+        rows={expiringWarranty.map(c => [
+          c.name,
+          c.area || '—',
+          dateText(c.warranty_expiry_date)
+        ])}
+        empty="पुढील 30 दिवसांत Warranty संपत नाही."
+      />
+
+      <Table
+        title="Technician Workload"
+        headers={['Technician','Pending','In Progress','Total']}
+        rows={Array.from(techWork.values()).map(t => [
+          t.name,
+          t.pending,
+          t.progress,
+          t.pending + t.progress
+        ])}
+        empty="Technician ची बाकी कामे नाहीत."
+      />
+
+    </section>
+  );
+}
