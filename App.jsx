@@ -1,4 +1,4 @@
-import React, {useState,useEffect} from 'react';
+import React,{useState,useEffect} from 'react';
 import {createClient} from '@supabase/supabase-js';
 import {
   LayoutDashboard,Users,CalendarDays,Wrench,
@@ -22,7 +22,7 @@ const nav=[
   ['Technicians','Technicians',UserCog]
 ];
 
-const emptyForm={
+const customerForm={
   name:'',
   phone:'',
   area:'',
@@ -39,39 +39,44 @@ const emptyForm={
   notes:''
 };
 
+const technicianForm={
+  technician_name:'',
+  phone_number:'',
+  address:'',
+  joining_date:'',
+  status:'Active'
+};
+
+const minDate='2000-01-01';
+const maxDate='2099-12-31';
+
 const dateFields=[
   'installation_date',
   'warranty_start_date',
   'warranty_expiry_date',
   'last_service_date',
-  'next_service_date'
+  'next_service_date',
+  'booking_date',
+  'scheduled_date',
+  'joining_date'
 ];
 
-const dateMin='2000-01-01';
-const dateMax='2099-12-31';
+const statusOptions=[
+  ['pending','Pending'],
+  ['in_progress','In Progress'],
+  ['completed','Completed'],
+  ['cancelled','Cancelled']
+];
 
-function validDate(value){
-  if(!value)return true;
-  if(!/^\d{4}-\d{2}-\d{2}$/.test(value))return false;
-  const d=new Date(value+'T00:00:00Z');
-  return !Number.isNaN(d.getTime())
-    && d.toISOString().slice(0,10)===value
-    && value>=dateMin
-    && value<='2100-12-31';
-}
-
-function addYear(date){
-  if(!date||!validDate(date))return '';
-  const [y,m,d]=date.split('-').map(Number);
-  const last=new Date(Date.UTC(y+1,m,0)).getUTCDate();
-  return `${y+1}-${String(m).padStart(2,'0')}-${String(Math.min(d,last)).padStart(2,'0')}`;
-}
-
-function formatDate(value){
-  if(!value)return '—';
-  if(!/^\d{4}-\d{2}-\d{2}$/.test(value))return value;
-  return value.split('-').reverse().join('-');
-}
+const workOptions=[
+  'New Machine Installation',
+  'Warranty Service',
+  'AMC Service',
+  'One-time Service',
+  'Repair',
+  'Filter Replacement',
+  'Other'
+];
 
 const fieldStyle={
   width:'100%',
@@ -83,19 +88,263 @@ const fieldStyle={
   boxSizing:'border-box'
 };
 
+function today(){
+  const parts=new Intl.DateTimeFormat('en-GB',{
+    timeZone:'Asia/Kolkata',
+    year:'numeric',
+    month:'2-digit',
+    day:'2-digit'
+  }).formatToParts(new Date());
+
+  const get=type=>parts.find(p=>p.type===type).value;
+
+  return `${get('year')}-${get('month')}-${get('day')}`;
+}
+
+function newBooking(){
+  return {
+    customer_id:'',
+    work_type:'',
+    booking_source:'Phone',
+    booking_date:today(),
+    scheduled_date:today(),
+    service_status:'pending',
+    technician_id:'',
+    service_charge:'0',
+    notes:''
+  };
+}
+
+function validDate(value){
+  if(!value)return true;
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(value))return false;
+  const d=new Date(value+'T00:00:00Z');
+  return !Number.isNaN(d.getTime())
+    &&d.toISOString().slice(0,10)===value
+    &&value>=minDate
+    &&value<='2100-12-31';
+}
+
+function formatDate(value){
+  if(!value)return '—';
+  return /^\d{4}-\d{2}-\d{2}$/.test(value)
+    ?value.split('-').reverse().join('-')
+    :value;
+}
+
+function addYear(date){
+  if(!date||!validDate(date))return '';
+  const [y,m,d]=date.split('-').map(Number);
+  const last=new Date(Date.UTC(y+1,m,0)).getUTCDate();
+
+  return `${y+1}-${String(m).padStart(2,'0')}-${String(Math.min(d,last)).padStart(2,'0')}`;
+}
+
+function money(value){
+  return '₹'+Number(value||0).toLocaleString('en-IN',{
+    maximumFractionDigits:2
+  });
+}
+
+function statusName(value){
+  return statusOptions.find(([k])=>k===value)?.[1]
+    ||value||'—';
+}
+
+async function loadRows(table,columns='*'){
+  const rows=[];
+  const size=500;
+
+  for(let offset=0;;offset+=size){
+    const {data,error}=await supabase
+      .from(table)
+      .select(columns)
+      .order('id')
+      .range(offset,offset+size-1);
+
+    if(error)throw error;
+
+    rows.push(...(data||[]));
+
+    if(!data||data.length<size)break;
+  }
+
+  return rows;
+}
+
+function Field({
+  label,name,value,onChange,type='text',
+  options,required=false,readOnly=false,
+  min,max,step
+}){
+  return(
+    <label>
+      {label}
+
+      {options?(
+        <select
+          style={fieldStyle}
+          value={value??''}
+          required={required}
+          onChange={e=>onChange(name,e.target.value)}>
+
+          {!required&&<option value="">Not Assigned / Select</option>}
+
+          {required&&<option value="">Select</option>}
+
+          {options.map(item=>(
+            <option
+              key={Array.isArray(item)?item[0]:item}
+              value={Array.isArray(item)?item[0]:item}>
+              {Array.isArray(item)?item[1]:item}
+            </option>
+          ))}
+        </select>
+
+      ):type==='textarea'?(
+        <textarea style={fieldStyle} rows={3}
+          value={value??''}
+          onChange={e=>onChange(name,e.target.value)}/>
+
+      ):(
+        <input
+          style={fieldStyle}
+          type={type}
+          value={value??''}
+          required={required}
+          readOnly={readOnly}
+          min={min}
+          max={max}
+          step={step}
+          pattern={type==='tel'?'[0-9]{10}':undefined}
+          maxLength={type==='tel'?10:undefined}
+          onChange={e=>onChange(name,e.target.value)}
+        />
+      )}
+    </label>
+  );
+}
+
+function Status({value}){
+  const color=
+    ['Active','completed'].includes(value)?'#15803d':
+    ['Inactive','cancelled'].includes(value)?'#b91c1c':
+    '#b45309';
+
+  return(
+    <span style={{
+      color,
+      fontWeight:600,
+      whiteSpace:'nowrap'
+    }}>
+      {statusName(value)}
+    </span>
+  );
+}
+
+function Actions({onView,onEdit,onDelete,disabled}){
+  return(
+    <div style={{display:'flex',gap:9}}>
+      <button title="View" aria-label="View"
+        onClick={onView} disabled={disabled}
+        style={{color:'#2563eb'}}>
+        <Eye size={18}/>
+      </button>
+
+      <button title="Edit" aria-label="Edit"
+        onClick={onEdit} disabled={disabled}
+        style={{color:'#15803d'}}>
+        <Pencil size={18}/>
+      </button>
+
+      {onDelete&&
+        <button title="Delete" aria-label="Delete"
+          disabled={disabled}
+          onClick={onDelete}
+          style={{color:'#dc2626'}}>
+          <Trash2 size={18}/>
+        </button>
+      }
+    </div>
+  );
+}
+
+function Modal({title,children,onClose,busy,onSubmit}){
+  const Tag=onSubmit?'form':'div';
+
+  return(
+    <div className="modalBg"
+      onClick={()=>{if(!busy)onClose();}}>
+      <Tag
+        className="modal"
+        style={{
+          maxHeight:'90vh',
+          overflowY:'auto',
+          width:'min(600px,92vw)'
+        }}
+        onSubmit={onSubmit}
+        onClick={e=>e.stopPropagation()}>
+
+        <div className="panelHead">
+          <h2>{title}</h2>
+          <button type="button"
+            disabled={busy}
+            onClick={onClose}>
+            <X size={20}/>
+          </button>
+        </div>
+
+        {children}
+      </Tag>
+    </div>
+  );
+}
+
+function Details({items}){
+  return(
+    <div>
+      {items.map(([label,value])=>(
+        <div key={label} style={{
+          padding:'10px 0',
+          borderBottom:'1px solid #e2e8f0'
+        }}>
+          <small style={{color:'#475569'}}>
+            {label}
+          </small>
+          <div style={{
+            fontWeight:600,
+            color:'#111827',
+            whiteSpace:'pre-wrap',
+            overflowWrap:'anywhere'
+          }}>
+            {value??'—'}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export default function App(){
 
   const [page,setPage]=useState('Dashboard');
-  const [customers,setCustomers]=useState([]);
-  const [query,setQuery]=useState('');
-  const [typeFilter,setTypeFilter]=useState('');
   const [mobile,setMobile]=useState(false);
-  const [notice,setNotice]=useState('Connecting...');
-  const [form,setForm]=useState({...emptyForm});
 
-  const [mode,setMode]=useState('');
+  const [customers,setCustomers]=useState([]);
+  const [bookings,setBookings]=useState([]);
+  const [technicians,setTechnicians]=useState([]);
+
+  const [query,setQuery]=useState('');
+  const [filter,setFilter]=useState('');
+  const [customerSearch,setCustomerSearch]=useState('');
+  const [notice,setNotice]=useState('Connecting...');
+  const [errors,setErrors]=useState({});
+  const [dataLoading,setDataLoading]=useState(false);
+
+  const [dialog,setDialog]=useState(null);
   const [selected,setSelected]=useState(null);
-  const [saving,setSaving]=useState(false);
+  const [form,setForm]=useState({});
+  const [busy,setBusy]=useState(false);
 
   const [session,setSession]=useState(null);
   const [email,setEmail]=useState('');
@@ -103,6 +352,8 @@ export default function App(){
   const [loginError,setLoginError]=useState('');
   const [loading,setLoading]=useState(true);
   const [loggingIn,setLoggingIn]=useState(false);
+
+  const userId=session?.user?.id;
 
   useEffect(()=>{
     supabase.auth.getSession().then(({data,error})=>{
@@ -125,33 +376,59 @@ export default function App(){
   useEffect(()=>{
     let cancelled=false;
 
-    if(!session){
-      setCustomers([]);
-      setMode('');
-      setSelected(null);
+    setCustomers([]);
+    setBookings([]);
+    setTechnicians([]);
+    setErrors({});
+    setDialog(null);
+    setSelected(null);
+
+    if(!userId){
+      setDataLoading(false);
       return;
     }
 
-    async function loadCustomers(){
-      const {data,error}=await supabase
-        .from('customers')
-        .select('*');
+    setDataLoading(true);
+    setNotice('Loading database...');
+
+    async function loadAll(){
+      const results=await Promise.allSettled([
+        loadRows('customers'),
+        loadRows('bookings'),
+        loadRows(
+          'technicians',
+          'id,technician_name,phone_number,address,joining_date,status'
+        )
+      ]);
 
       if(cancelled)return;
 
-      if(error){
-        setNotice(error.message);
-        return;
-      }
+      const nextErrors={};
+      const names=['customers','bookings','technicians'];
+      const setters=[setCustomers,setBookings,setTechnicians];
 
-      setCustomers(data||[]);
-      setNotice('Database Connected');
+      results.forEach((result,i)=>{
+        if(result.status==='fulfilled'){
+          setters[i](result.value);
+        }else{
+          nextErrors[names[i]]=result.reason?.message||'Load failed';
+        }
+      });
+
+      setErrors(nextErrors);
+      setDataLoading(false);
+
+      setNotice(
+        Object.keys(nextErrors).length
+          ?'Database Error: '+Object.values(nextErrors).join(' / ')
+          :'Database Connected'
+      );
     }
 
-    loadCustomers();
+    loadAll();
 
     return ()=>{cancelled=true;};
-  },[session]);
+  },[userId]);
 
   async function login(e){
     e.preventDefault();
@@ -162,8 +439,10 @@ export default function App(){
       const {error}=await supabase.auth.signInWithPassword({
         email,password
       });
+
       if(error)setLoginError(error.message);
       else setPassword('');
+
     }catch(error){
       setLoginError(error.message);
     }finally{
@@ -173,187 +452,263 @@ export default function App(){
 
   async function logout(){
     const {error}=await supabase.auth.signOut();
+
     if(error){
       alert(error.message);
       return;
     }
 
     setCustomers([]);
-    setForm({...emptyForm});
-    setMode('');
+    setBookings([]);
+    setTechnicians([]);
+    setDialog(null);
     setSelected(null);
+    setForm({});
+    setPassword('');
     setPage('Dashboard');
     setQuery('');
-    setTypeFilter('');
-    setPassword('');
+    setFilter('');
     setNotice('Connecting...');
   }
 
-  function openCustomer(){
-    setForm({...emptyForm});
+  function goPage(next){
+    setPage(next);
+    setQuery('');
+    setFilter('');
+    setMobile(false);
+  }
+
+  function closeDialog(){
+    if(busy)return;
+    setDialog(null);
     setSelected(null);
-    setMode('add');
+    setForm({});
   }
 
-  function viewCustomer(customer){
-    setSelected(customer);
-    setMode('view');
-  }
+  function openForm(kind,row=null){
+    const base=kind==='customer'?customerForm:
+      kind==='booking'?newBooking():technicianForm;
 
-  function editCustomer(customer){
-    const next={...emptyForm};
+    const next={...base};
 
-    Object.keys(emptyForm).forEach(key=>{
-      next[key]=customer[key]??emptyForm[key];
-    });
+    if(row){
+      Object.keys(base).forEach(key=>{
+        next[key]=row[key]??base[key];
+      });
+    }
 
-    setSelected(customer);
     setForm(next);
-    setMode('edit');
+    setSelected(row);
+    setCustomerSearch('');
+    setDialog({
+      kind,
+      mode:row?'edit':'add'
+    });
   }
 
-  function closeModal(){
-    if(saving)return;
-    setMode('');
-    setSelected(null);
-    setForm({...emptyForm});
+  function openView(kind,row){
+    setSelected(row);
+    setDialog({kind,mode:'view'});
   }
 
-  function changeField(key,value){
+  function change(name,value){
     setForm(prev=>{
-      const next={...prev,[key]:value};
+      const next={...prev,[name]:value};
 
-      if(
-        (key==='customer_type'||key==='installation_date')
-        && next.customer_type==='New Machine'
-      ){
-        next.warranty_start_date=next.installation_date;
-        next.warranty_expiry_date=addYear(next.installation_date);
-      }
+      if(dialog?.kind==='customer'){
 
-      if(key==='customer_type'
-        && value!=='New Machine'
-        && mode==='add'){
-        next.warranty_start_date='';
-        next.warranty_expiry_date='';
+        if(
+          ['customer_type','installation_date'].includes(name)
+          &&next.customer_type==='New Machine'
+        ){
+          next.warranty_start_date=next.installation_date;
+          next.warranty_expiry_date=addYear(next.installation_date);
+        }
+
+        if(name==='customer_type'
+          &&value!=='New Machine'
+          &&dialog.mode==='add'){
+          next.warranty_start_date='';
+          next.warranty_expiry_date='';
+        }
       }
 
       return next;
     });
   }
 
-  async function saveCustomer(e){
+  async function save(e){
     e.preventDefault();
-    if(saving)return;
+    if(busy||!dialog)return;
 
-    const payload={
-      ...form,
-      name:form.name.trim(),
-      phone:form.phone.trim()
-    };
+    const payload={...form};
+    const kind=dialog.kind;
+    const editing=dialog.mode==='edit';
 
-    if(!payload.name){
-      alert('ग्राहकाचे नाव टाका.');
-      return;
-    }
+    if(kind==='customer'){
+      payload.name=payload.name.trim();
+      payload.phone=payload.phone.trim();
 
-    if(!/^\d{10}$/.test(payload.phone)){
-      alert('10 अंकी मोबाईल नंबर टाका.');
-      return;
-    }
-
-    if(!payload.customer_type){
-      alert('Customer Type निवडा.');
-      return;
-    }
-
-    if(payload.customer_type==='New Machine'){
-      if(!payload.installation_date){
-        alert('Installation Date टाका.');
+      if(!payload.name||!/^\d{10}$/.test(payload.phone)){
+        alert('योग्य नाव आणि 10 अंकी मोबाईल नंबर टाका.');
         return;
       }
-      payload.warranty_start_date=payload.installation_date;
-      payload.warranty_expiry_date=addYear(payload.installation_date);
+
+      if(!payload.customer_type){
+        alert('Customer Type निवडा.');
+        return;
+      }
+
+      if(payload.customer_type==='New Machine'){
+        if(!payload.installation_date){
+          alert('Installation Date टाका.');
+          return;
+        }
+
+        payload.warranty_start_date=payload.installation_date;
+        payload.warranty_expiry_date=addYear(payload.installation_date);
+      }
+
+      if(payload.last_service_date
+        &&payload.next_service_date
+        &&payload.next_service_date<payload.last_service_date){
+        alert('Next Service Date तपासा.');
+        return;
+      }
+    }
+
+    if(kind==='technician'){
+      payload.technician_name=payload.technician_name.trim();
+      payload.phone_number=payload.phone_number.trim();
+
+      if(!payload.technician_name
+        ||!/^\d{10}$/.test(payload.phone_number)){
+        alert('Technician चे नाव आणि योग्य मोबाईल नंबर टाका.');
+        return;
+      }
+    }
+
+    if(kind==='booking'){
+
+      if(!payload.customer_id
+        ||!payload.work_type
+        ||!payload.booking_source
+        ||!payload.booking_date
+        ||!payload.scheduled_date){
+        alert('Booking ची आवश्यक माहिती भरा.');
+        return;
+      }
+
+      if(payload.scheduled_date<payload.booking_date){
+        alert('Service Date ही Booking Date पूर्वीची नसावी.');
+        return;
+      }
+
+      if(!statusOptions.some(([key])=>key===payload.service_status)){
+        alert('योग्य Booking Status निवडा.');
+        return;
+      }
+
+      if(!customers.some(c=>String(c.id)===String(payload.customer_id))){
+        alert('योग्य ग्राहक निवडा.');
+        return;
+      }
+
+      if(payload.technician_id&&!technicians.some(
+        t=>String(t.id)===String(payload.technician_id)
+      )){
+        alert('योग्य Technician निवडा.');
+        return;
+      }
+
+      const charge=Number(payload.service_charge);
+
+      const paid=editing?Number(selected?.paid_amount||0):0;
+
+      if(!Number.isFinite(charge)||charge<0||charge<paid){
+        alert('Service Charge तपासा.');
+        return;
+      }
+
+      payload.service_charge=charge;
+      payload.paid_amount=paid;
+      payload.pending_amount=Math.round((charge-paid)*100)/100;
+      payload.technician_id=payload.technician_id||null;
     }
 
     for(const key of dateFields){
+      if(!Object.prototype.hasOwnProperty.call(payload,key))continue;
+
       const value=payload[key];
+
       if(!validDate(value)
-        ||(value && key!=='warranty_expiry_date' && value>dateMax)){
-        alert('कृपया योग्य तारीख टाका: '+key);
+        ||(value&&key!=='warranty_expiry_date'&&value>maxDate)){
+        alert('योग्य तारीख टाका: '+key);
         return;
       }
+
+      if(!value)payload[key]=null;
     }
 
-    if(payload.last_service_date
-      && payload.next_service_date
-      && payload.next_service_date<payload.last_service_date){
-      alert('Next Service Date ही Last Service Date नंतर असावी.');
-      return;
-    }
+    const table=kind==='customer'?'customers':
+      kind==='booking'?'bookings':'technicians';
 
-    dateFields.forEach(key=>{
-      if(!payload[key])payload[key]=null;
-    });
+    const setter=kind==='customer'?setCustomers:
+      kind==='booking'?setBookings:setTechnicians;
 
-    setSaving(true);
+    setBusy(true);
 
     try{
-      let result;
+      let request;
 
-      if(mode==='edit'&&selected){
-        result=await supabase
-          .from('customers')
+      if(editing&&selected){
+        request=supabase
+          .from(table)
           .update(payload)
-          .eq('id',selected.id)
-          .select()
-          .single();
+          .eq('id',selected.id);
       }else{
-        result=await supabase
-          .from('customers')
-          .insert([payload])
-          .select()
-          .single();
+        request=supabase
+          .from(table)
+          .insert([payload]);
       }
 
-      const {data,error}=result;
+      const {data,error}=await request.select(
+        kind==='technician'
+          ?'id,technician_name,phone_number,address,joining_date,status'
+          :'*'
+      ).single();
 
-      if(error){
-        alert(error.message);
-        return;
-      }
+      if(error)throw error;
 
-      if(mode==='edit'){
-        setCustomers(prev=>prev.map(
-          c=>c.id===data.id?data:c
-        ));
-        setNotice('ग्राहकाची माहिती अपडेट झाली.');
-      }else{
-        setCustomers(prev=>[...prev,data]);
-        setNotice('ग्राहक यशस्वीपणे सेव्ह झाला.');
-      }
+      setter(prev=>editing
+        ?prev.map(item=>item.id===data.id?data:item)
+        :[...prev,data]
+      );
 
-      setMode('');
+      setNotice(editing
+        ?'माहिती यशस्वीपणे अपडेट झाली.'
+        :'माहिती यशस्वीपणे सेव्ह झाली.');
+
+      setDialog(null);
       setSelected(null);
-      setForm({...emptyForm});
+      setForm({});
 
     }catch(error){
       alert(error.message);
     }finally{
-      setSaving(false);
+      setBusy(false);
     }
   }
 
   async function deleteCustomer(customer){
-    if(saving)return;
 
-    const confirmed=window.confirm(
+    if(busy)return;
+
+    if(!window.confirm(
       `${customer.name} हा ग्राहक कायमस्वरूपी Delete करायचा आहे का?`
-    );
+    ))return;
 
-    if(!confirmed)return;
-
-    setSaving(true);
+    setBusy(true);
 
     try{
       for(const table of [
@@ -363,17 +718,19 @@ export default function App(){
       ]){
         const {count,error}=await supabase
           .from(table)
-          .select('*',{count:'exact',head:true})
+          .select('id',{count:'exact',head:true})
           .eq('customer_id',customer.id);
 
         if(error||count===null){
-          alert('संबंधित रेकॉर्ड तपासता आले नाहीत. ग्राहक Delete केलेला नाही.');
-          return;
+          throw new Error(
+            'संबंधित रेकॉर्ड तपासता आले नाहीत. ग्राहक Delete केलेला नाही.'
+          );
         }
 
         if(count>0){
-          alert('या ग्राहकाचे संबंधित रेकॉर्ड आहेत. Delete ऐवजी Inactive करा.');
-          return;
+          throw new Error(
+            'या ग्राहकाचे संबंधित रेकॉर्ड आहेत. Delete ऐवजी Inactive करा.'
+          );
         }
       }
 
@@ -384,58 +741,233 @@ export default function App(){
         .select('id')
         .single();
 
-      if(error){
-        alert(error.message);
-        return;
-      }
+      if(error)throw error;
 
-      setCustomers(prev=>prev.filter(
-        c=>c.id!==customer.id
-      ));
-
-      setSelected(null);
-      setMode('');
+      setCustomers(prev=>prev.filter(c=>c.id!==customer.id));
       setNotice('ग्राहक Delete झाला.');
 
     }catch(error){
       alert(error.message);
     }finally{
-      setSaving(false);
+      setBusy(false);
     }
   }
 
-  const title=nav.find(n=>n[0]===page);
+  const customerById=id=>customers.find(
+    c=>String(c.id)===String(id)
+  );
 
-  const filtered=customers.filter(c=>{
-    const text=[
-      c.name,c.phone,c.area,c.ro_brand,
-      c.model,c.customer_type,c.address
-    ].filter(Boolean).join(' ').toLowerCase();
+  const technicianById=id=>technicians.find(
+    t=>String(t.id)===String(id)
+  );
 
-    return text.includes(query.toLowerCase())
-      &&(!typeFilter||c.customer_type===typeFilter);
-  });
+  const customerName=id=>customerById(id)?.name||'—';
+
+  const technicianName=id=>
+    technicianById(id)?.technician_name||'Not Assigned';
+
+  const matches=values=>values.filter(Boolean)
+    .join(' ').toLowerCase()
+    .includes(query.toLowerCase());
+
+  const filteredCustomers=customers.filter(c=>
+    matches([
+      c.name,c.phone,c.area,c.address,
+      c.ro_brand,c.model,c.customer_type
+    ])&&(!filter||c.customer_type===filter)
+  );
+
+  const filteredBookings=bookings.filter(b=>
+    matches([
+      customerName(b.customer_id),
+      customerById(b.customer_id)?.phone,
+      b.work_type,b.booking_source,
+      b.service_status,
+      technicianName(b.technician_id),b.notes
+    ])&&(!filter||b.service_status===filter)
+  ).sort((a,b)=>
+    String(b.booking_date||'').localeCompare(String(a.booking_date||''))
+    ||String(b.created_at||'').localeCompare(String(a.created_at||''))
+  );
+
+  const filteredTechnicians=technicians.filter(t=>
+    matches([
+      t.technician_name,t.phone_number,t.address,t.status
+    ])&&(!filter||t.status===filter)
+  );
+
+  const recentBookings=[...bookings]
+    .sort((a,b)=>
+      String(b.created_at||'').localeCompare(String(a.created_at||''))
+    ).slice(0,5);
 
   const activeCustomers=customers.filter(
     c=>!c.customer_status||c.customer_status==='Active'
   ).length;
 
-  const detailFields=[
-    ['ग्राहकाचे नाव / Name','name'],
-    ['मोबाईल नंबर / Phone','phone'],
-    ['परिसर / Area','area'],
-    ['पूर्ण पत्ता / Address','address'],
-    ['RO Brand','ro_brand'],
-    ['RO Model','model'],
-    ['Customer Type','customer_type'],
-    ['Installation Date','installation_date'],
-    ['Warranty Start','warranty_start_date'],
-    ['Warranty Expiry','warranty_expiry_date'],
-    ['Last Service Date','last_service_date'],
-    ['Next Service Date','next_service_date'],
-    ['Customer Status','customer_status'],
-    ['Notes','notes']
-  ];
+  const todayBookings=bookings.filter(
+    b=>b.booking_date===today()&&b.service_status!=='cancelled'
+  ).length;
+
+  const pendingServices=bookings.filter(
+    b=>['pending','in_progress'].includes(b.service_status)
+  ).length;
+
+  const title=nav.find(n=>n[0]===page);
+
+  const field=(name,label,props={})=>(
+    <Field key={name}
+      name={name}
+      label={label}
+      value={form[name]}
+      onChange={change}
+      {...props}/>
+  );
+
+  const dateField=(name,label,props={})=>field(
+    name,label,{
+      type:'date',
+      min:minDate,
+      max:maxDate,
+      ...props
+    }
+  );
+
+  const customerOptions=customers
+    .filter(c=>{
+      const chosen=String(c.id)===String(form.customer_id);
+
+      return chosen||(
+        c.customer_status!=='Inactive'
+        &&[c.name,c.phone,c.area].filter(Boolean)
+          .join(' ').toLowerCase()
+          .includes(customerSearch.toLowerCase())
+      );
+    })
+    .map(c=>[
+      String(c.id),
+      `${c.name} - ${c.phone}`
+    ]);
+
+  const technicianOptions=technicians
+    .filter(t=>
+      t.status!=='Inactive'
+      ||String(t.id)===String(form.technician_id)
+    )
+    .map(t=>[
+      String(t.id),
+      t.technician_name
+    ]);
+
+  function bookingTable(rows){
+    return(
+      <div className="tableWrap"
+        style={{overflowX:'auto'}}>
+
+        <table style={{minWidth:1080,color:'#111827'}}>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Customer</th>
+              <th>Work Type</th>
+              <th>Source</th>
+              <th>Booking Date</th>
+              <th>Service Date</th>
+              <th>Technician</th>
+              <th>Status</th>
+              <th>Charge</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            {rows.map(b=>(
+              <tr key={b.id}>
+                <td>#{b.id}</td>
+                <td>
+                  <b>{customerName(b.customer_id)}</b>
+                  <div style={{fontSize:12}}>
+                    {customerById(b.customer_id)?.phone}
+                  </div>
+                </td>
+                <td>{b.work_type||'—'}</td>
+                <td>{b.booking_source||'—'}</td>
+                <td>{formatDate(b.booking_date)}</td>
+                <td>{formatDate(b.scheduled_date)}</td>
+                <td>{technicianName(b.technician_id)}</td>
+                <td><Status value={b.service_status}/></td>
+                <td>{money(b.service_charge)}</td>
+                <td>
+                  <Actions
+                    disabled={busy}
+                    onView={()=>openView('booking',b)}
+                    onEdit={()=>openForm('booking',b)}
+                  />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+
+        {!rows.length&&
+          <div className="empty">अजून बुकिंग नाही.</div>
+        }
+      </div>
+    );
+  }
+
+  function detailItems(){
+    const r=selected||{};
+
+    if(dialog.kind==='customer'){
+      return [
+        ['ग्राहकाचे नाव',r.name],
+        ['मोबाईल नंबर',r.phone],
+        ['परिसर',r.area],
+        ['पूर्ण पत्ता',r.address],
+        ['RO Brand',r.ro_brand],
+        ['RO Model',r.model],
+        ['Customer Type',r.customer_type],
+        ['Installation Date',formatDate(r.installation_date)],
+        ['Warranty Start',formatDate(r.warranty_start_date)],
+        ['Warranty Expiry',formatDate(r.warranty_expiry_date)],
+        ['Last Service',formatDate(r.last_service_date)],
+        ['Next Service',formatDate(r.next_service_date)],
+        ['Status',r.customer_status],
+        ['Notes',r.notes]
+      ].map(([a,b])=>[a,b||'—']);
+    }
+
+    if(dialog.kind==='technician'){
+      return [
+        ['Technician Name',r.technician_name],
+        ['Phone',r.phone_number],
+        ['Address',r.address],
+        ['Joining Date',formatDate(r.joining_date)],
+        ['Status',r.status]
+      ].map(([a,b])=>[a,b||'—']);
+    }
+
+    const c=customerById(r.customer_id);
+
+    return [
+      ['Booking ID',r.id],
+      ['Customer',c?.name],
+      ['Phone',c?.phone],
+      ['Area',c?.area],
+      ['Address',c?.address],
+      ['Work Type',r.work_type],
+      ['Booking Source',r.booking_source],
+      ['Booking Date',formatDate(r.booking_date)],
+      ['Service Date',formatDate(r.scheduled_date)],
+      ['Technician',technicianName(r.technician_id)],
+      ['Status',statusName(r.service_status)],
+      ['Service Charge',money(r.service_charge)],
+      ['Paid Amount',money(r.paid_amount)],
+      ['Pending Amount',money(r.pending_amount)],
+      ['Notes',r.notes]
+    ].map(([a,b])=>[a,b??'—']);
+  }
 
   if(loading)return <div>Loading...</div>;
 
@@ -447,20 +979,20 @@ export default function App(){
 
         <label>Email
           <input type="email" value={email}
-            onChange={e=>setEmail(e.target.value)}
-            required/>
+            required
+            onChange={e=>setEmail(e.target.value)}/>
         </label>
 
         <label>Password
           <input type="password" value={password}
-            onChange={e=>setPassword(e.target.value)}
-            required/>
+            required
+            onChange={e=>setPassword(e.target.value)}/>
         </label>
 
         {loginError&&<p>{loginError}</p>}
 
-        <button className="primary" type="submit"
-          disabled={loggingIn}>
+        <button className="primary"
+          type="submit" disabled={loggingIn}>
           {loggingIn?'Logging in...':'Login'}
         </button>
       </form>
@@ -489,10 +1021,7 @@ export default function App(){
         {nav.map(([en,mr,I])=>(
           <button key={en}
             className={'navItem '+(page===en?'active':'')}
-            onClick={()=>{
-              setPage(en);
-              setMobile(false);
-            }}>
+            onClick={()=>goPage(en)}>
             <I size={18}/>
             <span>{mr}</span>
             <small>{en}</small>
@@ -500,14 +1029,14 @@ export default function App(){
         ))}
 
         <button className="navItem"
-          disabled={saving} onClick={logout}>
+          onClick={logout} disabled={busy}>
           <LogOut size={18}/>
           <span>लॉगआउट</span>
           <small>Logout</small>
         </button>
 
         <div className="sideFoot">
-          Modern Water Purifier <span>v1.2</span>
+          Modern Water Purifier <span>v1.3</span>
         </div>
       </aside>
 
@@ -532,15 +1061,20 @@ export default function App(){
               <div className="eyebrow">
                 BUSINESS MANAGEMENT SYSTEM
               </div>
-              <h1>{title?.[1]}
-                <small>{page==='Dashboard'?' Overview':''}</small>
-              </h1>
+              <h1>{title?.[1]}</h1>
               <p>तुमच्या RO Service Business चा संपूर्ण आढावा.</p>
             </div>
+
             <button className="primary"
-              onClick={openCustomer}>
+              disabled={dataLoading||busy}
+              onClick={()=>openForm(
+                page==='Bookings'?'booking':
+                page==='Technicians'?'technician':'customer'
+              )}>
               <Plus size={17}/>
-              नवीन ग्राहक / New Customer
+              {page==='Bookings'?'New Booking':
+                page==='Technicians'?'Add Technician':
+                'नवीन ग्राहक / New Customer'}
             </button>
           </div>
 
@@ -550,10 +1084,26 @@ export default function App(){
 
             <div className="stats">
               {[
-                ['एकूण ग्राहक','Total Customers',customers.length,Users],
-                ['आजची बुकिंग','Today’s Bookings',0,CalendarDays],
-                ['बाकी सेवा','Pending Services',0,Clock3],
-                ['सक्रिय ग्राहक','Active Customers',activeCustomers,CheckCircle2]
+                [
+                  'एकूण ग्राहक','Total Customers',
+                  errors.customers||dataLoading?'—':customers.length,
+                  Users
+                ],
+                [
+                  'आजची बुकिंग','Today’s Bookings',
+                  errors.bookings||dataLoading?'—':todayBookings,
+                  CalendarDays
+                ],
+                [
+                  'बाकी सेवा','Pending Services',
+                  errors.bookings||dataLoading?'—':pendingServices,
+                  Clock3
+                ],
+                [
+                  'सक्रिय ग्राहक','Active Customers',
+                  errors.customers||dataLoading?'—':activeCustomers,
+                  CheckCircle2
+                ]
               ].map(([a,b,c,I])=>(
                 <div className="stat" key={b}>
                   <div className="statIcon"><I/></div>
@@ -567,38 +1117,45 @@ export default function App(){
               ))}
             </div>
 
-            <div className="grid2">
-              <section className="panel">
-                <h2>अलीकडील बुकिंग
-                  <small> Recent Bookings</small>
-                </h2>
-                <p>Booking Module पुढील टप्प्यात जोडला जाईल.</p>
-                <div className="empty">No bookings yet</div>
-              </section>
+            <section className="panel">
+              <h2>Quick Actions</h2>
 
-              <section className="panel">
-                <h2>Quick Actions</h2>
-                <div className="quick">
-                  <button onClick={openCustomer}>
-                    ＋ ग्राहक जोडा<br/>
-                    <small>Add Customer</small>
-                  </button>
-                  <button onClick={()=>setPage('Bookings')}>
-                    ▦ सेवा बुकिंग<br/>
-                    <small>New Booking</small>
-                  </button>
-                  <button onClick={()=>setPage('AMC & Warranty')}>
-                    ◇ AMC तपासा<br/>
-                    <small>Check AMC</small>
-                  </button>
-                  <button onClick={()=>setPage('Payments')}>
-                    ₹ पेमेंट नोंदवा<br/>
-                    <small>Record Payment</small>
-                  </button>
-                </div>
-              </section>
-            </div>
+              <div className="quick">
+                <button onClick={()=>openForm('customer')}>
+                  ＋ ग्राहक जोडा<br/>
+                  <small>Add Customer</small>
+                </button>
 
+                <button onClick={()=>{
+                  goPage('Bookings');
+                  openForm('booking');
+                }}>
+                  ＋ सेवा बुकिंग<br/>
+                  <small>New Booking</small>
+                </button>
+
+                <button onClick={()=>goPage('AMC & Warranty')}>
+                  ◇ AMC तपासा<br/>
+                  <small>Check AMC</small>
+                </button>
+
+                <button onClick={()=>goPage('Payments')}>
+                  ₹ पेमेंट<br/>
+                  <small>Payments</small>
+                </button>
+              </div>
+            </section>
+
+            <section className="panel"
+              style={{marginTop:16}}>
+              <h2>अलीकडील बुकिंग
+                <small> Recent Bookings</small>
+              </h2>
+
+              {errors.bookings?
+                <p>{errors.bookings}</p>:
+                bookingTable(recentBookings)}
+            </section>
           </>}
 
           {page==='Customers'&&
@@ -608,8 +1165,9 @@ export default function App(){
                 <h2>ग्राहक यादी
                   <small> Customer List</small>
                 </h2>
+
                 <button className="primary"
-                  onClick={openCustomer}>
+                  onClick={()=>openForm('customer')}>
                   ＋ Add Customer
                 </button>
               </div>
@@ -623,9 +1181,11 @@ export default function App(){
               </div>
 
               <select
-                style={{...fieldStyle,maxWidth:240,marginBottom:15}}
-                value={typeFilter}
-                onChange={e=>setTypeFilter(e.target.value)}>
+                style={{
+                  ...fieldStyle,maxWidth:240,marginBottom:14
+                }}
+                value={filter}
+                onChange={e=>setFilter(e.target.value)}>
                 <option value="">All Customers</option>
                 <option value="New Machine">New Machine</option>
                 <option value="AMC">AMC</option>
@@ -634,15 +1194,16 @@ export default function App(){
 
               <div className="tableWrap"
                 style={{overflowX:'auto'}}>
-
-                <table style={{minWidth:1050}}>
+                <table style={{
+                  minWidth:1050,color:'#111827'
+                }}>
                   <thead>
                     <tr>
                       <th>Customer</th>
                       <th>Phone</th>
                       <th>Area</th>
                       <th>Brand / Model</th>
-                      <th>Customer Type</th>
+                      <th>Type</th>
                       <th>Installation</th>
                       <th>Warranty Expiry</th>
                       <th>Next Service</th>
@@ -652,12 +1213,9 @@ export default function App(){
                   </thead>
 
                   <tbody>
-                    {filtered.map(c=>(
-                      <tr key={c.id}
-                        style={{color:'#111827'}}>
-                        <td style={{fontWeight:600}}>
-                          {c.name}
-                        </td>
+                    {filteredCustomers.map(c=>(
+                      <tr key={c.id}>
+                        <td><b>{c.name}</b></td>
                         <td>{c.phone}</td>
                         <td>{c.area||'—'}</td>
                         <td>
@@ -667,69 +1225,151 @@ export default function App(){
                         <td>{formatDate(c.installation_date)}</td>
                         <td>{formatDate(c.warranty_expiry_date)}</td>
                         <td>{formatDate(c.next_service_date)}</td>
+                        <td><Status value={c.customer_status}/></td>
                         <td>
-                          <span style={{
-                            color:c.customer_status==='Inactive'
-                              ?'#b91c1c':'#15803d',
-                            fontWeight:600
-                          }}>
-                            {c.customer_status||'—'}
-                          </span>
-                        </td>
-                        <td>
-                          <div style={{
-                            display:'flex',
-                            gap:10,
-                            alignItems:'center'
-                          }}>
-                            <button
-                              title="View Customer"
-                              aria-label="View Customer"
-                              onClick={()=>viewCustomer(c)}
-                              style={{color:'#2563eb'}}>
-                              <Eye size={18}/>
-                            </button>
-
-                            <button
-                              title="Edit Customer"
-                              aria-label="Edit Customer"
-                              disabled={saving}
-                              onClick={()=>editCustomer(c)}
-                              style={{color:'#15803d'}}>
-                              <Pencil size={18}/>
-                            </button>
-
-                            <button
-                              title="Delete Customer"
-                              aria-label="Delete Customer"
-                              disabled={saving}
-                              onClick={()=>deleteCustomer(c)}
-                              style={{color:'#dc2626'}}>
-                              <Trash2 size={18}/>
-                            </button>
-                          </div>
+                          <Actions
+                            disabled={busy}
+                            onView={()=>openView('customer',c)}
+                            onEdit={()=>openForm('customer',c)}
+                            onDelete={()=>deleteCustomer(c)}
+                          />
                         </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
 
-                {!filtered.length&&
+                {!filteredCustomers.length&&
                   <div className="empty">
                     कोणतेही ग्राहक सापडले नाहीत.
                   </div>
                 }
               </div>
-
             </section>
           }
 
-          {page!=='Dashboard'&&page!=='Customers'&&
+          {page==='Bookings'&&
+            <section className="panel">
+
+              <div className="panelHead">
+                <h2>Service Bookings</h2>
+                <button className="primary"
+                  onClick={()=>openForm('booking')}>
+                  ＋ New Booking
+                </button>
+              </div>
+
+              <div className="search">
+                <Search size={17}/>
+                <input
+                  placeholder="Customer / Technician / Booking शोधा..."
+                  value={query}
+                  onChange={e=>setQuery(e.target.value)}/>
+              </div>
+
+              <select style={{
+                ...fieldStyle,maxWidth:240,marginBottom:14
+              }}
+                value={filter}
+                onChange={e=>setFilter(e.target.value)}>
+
+                <option value="">All Bookings</option>
+
+                {statusOptions.map(([key,label])=>(
+                  <option key={key} value={key}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+
+              {bookingTable(filteredBookings)}
+            </section>
+          }
+
+          {page==='Technicians'&&
+            <section className="panel">
+
+              <div className="panelHead">
+                <h2>Technician Management</h2>
+
+                <button className="primary"
+                  onClick={()=>openForm('technician')}>
+                  ＋ Add Technician
+                </button>
+              </div>
+
+              <div className="search">
+                <Search size={17}/>
+                <input
+                  placeholder="Technician नाव / मोबाईल शोधा..."
+                  value={query}
+                  onChange={e=>setQuery(e.target.value)}/>
+              </div>
+
+              <select style={{
+                ...fieldStyle,maxWidth:240,marginBottom:14
+              }}
+                value={filter}
+                onChange={e=>setFilter(e.target.value)}>
+                <option value="">All Technicians</option>
+                <option value="Active">Active</option>
+                <option value="Inactive">Inactive</option>
+              </select>
+
+              <div className="tableWrap"
+                style={{overflowX:'auto'}}>
+
+                <table style={{color:'#111827'}}>
+                  <thead>
+                    <tr>
+                      <th>Name</th>
+                      <th>Phone</th>
+                      <th>Joining Date</th>
+                      <th>Status</th>
+                      <th>Assigned Jobs</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+
+                  <tbody>
+                    {filteredTechnicians.map(t=>(
+                      <tr key={t.id}>
+                        <td><b>{t.technician_name}</b></td>
+                        <td>{t.phone_number}</td>
+                        <td>{formatDate(t.joining_date)}</td>
+                        <td><Status value={t.status}/></td>
+                        <td>
+                          {errors.bookings?'—':bookings.filter(b=>
+                            String(b.technician_id)===String(t.id)
+                            &&['pending','in_progress'].includes(b.service_status)
+                          ).length}
+                        </td>
+                        <td>
+                          <Actions
+                            disabled={busy}
+                            onView={()=>openView('technician',t)}
+                            onEdit={()=>openForm('technician',t)}
+                          />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+
+                {!filteredTechnicians.length&&
+                  <div className="empty">
+                    अजून Technician नोंदवलेले नाहीत.
+                  </div>
+                }
+              </div>
+            </section>
+          }
+
+          {['Service History','AMC & Warranty','Payments'].includes(page)&&
             <section className="panel emptyPanel">
               <div className="emptyIcon"><Wrench/></div>
               <h2>{title?.[1]}</h2>
               <p>या विभागाचे काम पुढील टप्प्यात जोडू.</p>
-              <span className="tag">NEXT MODULE</span>
             </section>
           }
 
@@ -741,192 +1381,210 @@ export default function App(){
         </div>
       </main>
 
-      {mode==='view'&&selected&&
-        <div className="modalBg" onClick={closeModal}>
-          <div className="modal"
-            style={{
-              maxHeight:'90vh',
-              overflowY:'auto',
-              width:'min(600px,92vw)'
-            }}
-            onClick={e=>e.stopPropagation()}>
+      {dialog?.mode==='view'&&selected&&
+        <Modal
+          title={
+            dialog.kind==='customer'?'Customer Details':
+            dialog.kind==='booking'?'Booking Details':
+            'Technician Details'
+          }
+          onClose={closeDialog}>
 
-            <div className="panelHead">
-              <h2>Customer Details</h2>
-              <button onClick={closeModal}><X/></button>
-            </div>
+          <Details items={detailItems()}/>
 
-            {detailFields.map(([label,key])=>(
-              <div key={key} style={{
-                padding:'10px 0',
-                borderBottom:'1px solid #e2e8f0'
-              }}>
-                <small style={{color:'#64748b'}}>
-                  {label}
-                </small>
-                <div style={{
-                  color:'#111827',
-                  fontWeight:600,
-                  overflowWrap:'anywhere',
-                  whiteSpace:'pre-wrap'
-                }}>
-                  {dateFields.includes(key)
-                    ?formatDate(selected[key])
-                    :selected[key]||'—'}
-                </div>
-              </div>
-            ))}
+          <div className="actions">
+            <button onClick={closeDialog}>
+              Close
+            </button>
 
-            <div className="actions">
-              <button onClick={closeModal}>Close</button>
-              <button className="primary"
-                onClick={()=>editCustomer(selected)}>
-                <Pencil size={16}/> Edit Customer
-              </button>
-            </div>
+            <button className="primary"
+              onClick={()=>openForm(dialog.kind,selected)}>
+              <Pencil size={16}/> Edit
+            </button>
           </div>
-        </div>
+        </Modal>
       }
 
-      {(mode==='add'||mode==='edit')&&
-        <div className="modalBg" onClick={closeModal}>
+      {dialog&&dialog.mode!=='view'&&
+        <Modal
+          title={
+            (dialog.mode==='edit'?'Edit ':'New ')+
+            (dialog.kind==='customer'?'Customer':
+              dialog.kind==='booking'?'Booking':'Technician')
+          }
+          onClose={closeDialog}
+          onSubmit={save}
+          busy={busy}>
 
-          <form className="modal"
-            style={{
-              maxHeight:'90vh',
-              overflowY:'auto',
-              width:'min(600px,92vw)'
-            }}
-            onSubmit={saveCustomer}
-            onClick={e=>e.stopPropagation()}>
+          {dialog.kind==='customer'&&<>
 
-            <div className="panelHead">
-              <h2>
-                {mode==='edit'
-                  ?'Edit Customer / माहिती बदला'
-                  :'नवीन ग्राहक / New Customer'}
-              </h2>
-              <button type="button"
-                disabled={saving}
-                onClick={closeModal}>✕</button>
-            </div>
+            {field('name','ग्राहकाचे नाव / Customer Name',{
+              required:true
+            })}
 
-            {[
-              ['name','ग्राहकाचे नाव / Customer Name'],
-              ['phone','मोबाईल नंबर / Phone Number'],
-              ['area','परिसर / Area'],
-              ['ro_brand','RO Brand'],
-              ['model','RO Model']
-            ].map(([k,l])=>(
-              <label key={k}>{l}
-                <input
-                  style={fieldStyle}
-                  type={k==='phone'?'tel':'text'}
-                  pattern={k==='phone'?'[0-9]{10}':undefined}
-                  maxLength={k==='phone'?10:undefined}
-                  required={k==='name'||k==='phone'}
-                  value={form[k]}
-                  onChange={e=>changeField(k,e.target.value)}/>
-              </label>
-            ))}
+            {field('phone','मोबाईल नंबर / Phone',{
+              type:'tel',required:true
+            })}
 
-            <label>पूर्ण पत्ता / Full Address
-              <textarea style={fieldStyle} rows={2}
-                value={form.address}
-                onChange={e=>changeField('address',e.target.value)}/>
-            </label>
+            {field('area','परिसर / Area')}
 
-            <label>ग्राहक प्रकार / Customer Type
-              <select style={fieldStyle}
-                required
-                value={form.customer_type}
-                onChange={e=>changeField('customer_type',e.target.value)}>
-                <option value="">Select Type</option>
-                <option value="New Machine">New Machine</option>
-                <option value="AMC">AMC</option>
-                <option value="One-time Work">One-time Work</option>
-              </select>
-            </label>
+            {field('address','पूर्ण पत्ता / Address',{
+              type:'textarea'
+            })}
 
-            <label>Installation Date
-              <input style={fieldStyle} type="date"
-                min={dateMin} max={dateMax}
-                required={form.customer_type==='New Machine'}
-                value={form.installation_date}
-                onChange={e=>changeField('installation_date',e.target.value)}/>
-            </label>
+            {field('ro_brand','RO Brand')}
+            {field('model','RO Model')}
+
+            {field('customer_type','Customer Type',{
+              required:true,
+              options:['New Machine','AMC','One-time Work']
+            })}
+
+            {dateField('installation_date','Installation Date',{
+              required:form.customer_type==='New Machine'
+            })}
 
             {(form.customer_type==='New Machine'
               ||form.warranty_start_date
               ||form.warranty_expiry_date)&&<>
 
-              <label>Warranty Start Date
-                <input style={fieldStyle} type="date"
-                  value={form.warranty_start_date}
-                  readOnly/>
-              </label>
+              {dateField('warranty_start_date','Warranty Start',{
+                readOnly:true
+              })}
 
-              <label>Warranty Expiry Date
-                <input style={fieldStyle} type="date"
-                  value={form.warranty_expiry_date}
-                  readOnly/>
-              </label>
-
-              {form.customer_type==='New Machine'&&
-                <p style={{color:'#15803d',fontSize:13}}>
-                  1 वर्षाची Warranty आपोआप सेट होईल.
-                </p>
-              }
+              {dateField('warranty_expiry_date','Warranty Expiry',{
+                readOnly:true,max:'2100-12-31'
+              })}
             </>}
 
-            <label>Last Service Date
-              <input style={fieldStyle} type="date"
-                min={dateMin} max={dateMax}
-                value={form.last_service_date}
-                onChange={e=>changeField('last_service_date',e.target.value)}/>
+            {dateField('last_service_date','Last Service Date')}
+            {dateField('next_service_date','Next Service Date',{
+              min:form.last_service_date||minDate
+            })}
+
+            {field('customer_status','Customer Status',{
+              required:true,
+              options:['Active','Inactive']
+            })}
+
+            {field('notes','Notes',{
+              type:'textarea'
+            })}
+          </>}
+
+          {dialog.kind==='booking'&&<>
+
+            <label>ग्राहक शोधा / Search Customer
+              <input style={fieldStyle}
+                value={customerSearch}
+                placeholder="Name / Phone"
+                onChange={e=>setCustomerSearch(e.target.value)}/>
             </label>
 
-            <label>Next Service Date
-              <input style={fieldStyle} type="date"
-                min={form.last_service_date||dateMin}
-                max={dateMax}
-                value={form.next_service_date}
-                onChange={e=>changeField('next_service_date',e.target.value)}/>
-            </label>
+            {field('customer_id','ग्राहक / Select Customer',{
+              required:true,
+              options:customerOptions
+            })}
 
-            <label>Customer Status
-              <select style={fieldStyle}
-                value={form.customer_status}
-                onChange={e=>changeField('customer_status',e.target.value)}>
-                <option value="Active">Active</option>
-                <option value="Inactive">Inactive</option>
-              </select>
-            </label>
+            {!customers.length&&
+              <p style={{color:'#b45309'}}>
+                आधी Customers विभागात ग्राहक जोडा.
+              </p>
+            }
 
-            <label>अतिरिक्त माहिती / Notes
-              <textarea style={fieldStyle} rows={3}
-                value={form.notes}
-                onChange={e=>changeField('notes',e.target.value)}/>
-            </label>
+            {form.customer_id&&
+              <div style={{
+                background:'#f1f5f9',
+                color:'#111827',
+                padding:12,
+                borderRadius:8
+              }}>
+                <b>{customerName(form.customer_id)}</b>
+                <div>{customerById(form.customer_id)?.phone}</div>
+                <div>{customerById(form.customer_id)?.area}</div>
+                <div>{customerById(form.customer_id)?.address}</div>
+              </div>
+            }
 
-            <div className="actions">
-              <button type="button"
-                disabled={saving}
-                onClick={closeModal}>
-                Cancel
-              </button>
+            {field('booking_source','Booking Source',{
+              required:true,
+              options:['Phone','WhatsApp','Walk-in','Other']
+            })}
 
-              <button className="primary"
-                type="submit" disabled={saving}>
-                {saving?'Saving...':
-                  mode==='edit'?'Update Customer':'Save Customer'}
-              </button>
-            </div>
+            {field('work_type','कामाचा प्रकार / Work Type',{
+              required:true,
+              options:workOptions
+            })}
 
-          </form>
-        </div>
+            {dateField('booking_date','Booking Date',{
+              required:true
+            })}
+
+            {dateField('scheduled_date','Service Date',{
+              required:true,
+              min:form.booking_date||minDate
+            })}
+
+            {field('technician_id','Assign Technician',{
+              options:technicianOptions
+            })}
+
+            {field('service_status','Booking Status',{
+              required:true,
+              options:statusOptions
+            })}
+
+            {field('service_charge','Service Charge (₹)',{
+              type:'number',
+              min:0,
+              step:'0.01',
+              required:true
+            })}
+
+            {field('notes','कामाची माहिती / Notes',{
+              type:'textarea'
+            })}
+          </>}
+
+          {dialog.kind==='technician'&&<>
+
+            {field('technician_name','Technician Name',{
+              required:true
+            })}
+
+            {field('phone_number','Phone Number',{
+              type:'tel',
+              required:true
+            })}
+
+            {field('address','Address',{
+              type:'textarea'
+            })}
+
+            {dateField('joining_date','Joining Date')}
+
+            {field('status','Technician Status',{
+              required:true,
+              options:['Active','Inactive']
+            })}
+          </>}
+
+          <div className="actions">
+            <button type="button"
+              onClick={closeDialog}
+              disabled={busy}>
+              Cancel
+            </button>
+
+            <button className="primary"
+              type="submit" disabled={busy}>
+              {busy?'Saving...':
+                dialog.mode==='edit'?'Update':'Save'}
+            </button>
+          </div>
+
+        </Modal>
       }
-
     </div>
   );
 }
