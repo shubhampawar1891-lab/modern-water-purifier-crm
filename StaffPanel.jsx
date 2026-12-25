@@ -1268,7 +1268,7 @@ export default function StaffPanel({
                             options={[
                               ['pending','Pending'],
                               ['in_progress','In Progress'],
-                              ['completed','Completed'],
+                              
                               ['cancelled','Cancelled']
                             ]}
                             change={v => patch('service_status',v)}
