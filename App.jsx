@@ -11,6 +11,7 @@ import PaymentsPanel from './PaymentsPanel.jsx';
 import DashboardPanel from './DashboardPanel.jsx';
 import StaffPanel, { useCRMRole } from './StaffPanel.jsx';
 import TechnicianPanel from './TechnicianPanel.jsx';
+import CompletionAudit from './CompletionAudit.jsx';
 const supabase=createClient(
   import.meta.env.VITE_SUPABASE_URL,
   import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
@@ -1462,6 +1463,10 @@ if (session && !crmAccess.error &&
             </section>
           }
 {page==='Dashboard'&&<DashboardPanel supabase={supabase}/>}
+          {page==='Dashboard' &&
+  ['owner','manager'].includes(crmAccess.role) &&
+  <CompletionAudit supabase={supabase}/>
+}
           {page==='Service History'&&<ServiceHistoryPanel customers={customers}/>}
 {page==='AMC & Warranty'&&<AMCPanel supabase={supabase}/>}
 {page==='Payments'&&<PaymentsPanel supabase={supabase}/>}
