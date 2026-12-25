@@ -666,7 +666,71 @@ export default function App(){
     try{
       let request;
 
-      if(editing&&selected){
+      if(
+  kind==='booking' &&
+  payload.service_status==='completed' &&
+  (!editing || !selected ||
+    selected.service_status!=='completed')
+){
+
+  if(!editing || !selected){
+    alert('आधी Booking सेव्ह करा.');
+    setBusy(false);
+    return;
+  }
+
+  if(!['pending','in_progress'].includes(
+    selected.service_status
+  )){
+    alert('ही Booking पूर्ण करता येणार नाही.');
+    setBusy(false);
+    return;
+  }
+
+  const confirmed = window.confirm(
+    'Emergency Completion करायचे आहे का?\n' +
+    'फक्त Booking पूर्ण होईल. इतर बदल आधी सेव्ह करा.'
+  );
+
+  if(!confirmed){
+    setBusy(false);
+    return;
+  }
+
+  const reason = window.prompt(
+    'OTP शिवाय Booking पूर्ण करण्याचे कारण लिहा:'
+  );
+
+  if(!reason || reason.trim().length<5 ||
+    reason.trim().length>500){
+    alert('कृपया 5 ते 500 अक्षरांत योग्य कारण लिहा.');
+    setBusy(false);
+    return;
+  }
+
+  const {
+    data: completionStatus,
+    error: completionError
+  } = await supabase.rpc(
+    'crm_complete_with_reason',
+    {
+      p_booking_id:selected.id,
+      p_reason:reason.trim()
+    }
+  );
+
+  if(completionError)throw completionError;
+
+  if(completionStatus!=='completed'){
+    throw new Error('Booking completion failed');
+  }
+
+  request=supabase
+    .from(table)
+    .select('*')
+    .eq('id',selected.id);
+
+}else if(editing&&selected){
         request=supabase
           .from(table)
           .update(payload)
