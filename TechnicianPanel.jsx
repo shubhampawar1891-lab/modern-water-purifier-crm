@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-
+import TechnicianReport from './TechnicianReport.jsx';
 const css = `
 .mwp-tech {
   min-height: 100vh;
@@ -336,7 +336,13 @@ export default function TechnicianPanel({
                       <b>कामाच्या सूचना:</b> {job.notes}
                     </p>
                   )}
-
+{job.service_status === 'in_progress' && (
+  <TechnicianReport
+    key={job.booking_id}
+    supabase={supabase}
+    bookingId={job.booking_id}
+  />
+)}
                   <div className="tech-actions">
                     {phone && (
                       <a
