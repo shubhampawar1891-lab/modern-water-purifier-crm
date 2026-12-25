@@ -10,6 +10,7 @@ import AMCPanel from './AMCPanel.jsx';
 import PaymentsPanel from './PaymentsPanel.jsx';
 import DashboardPanel from './DashboardPanel.jsx';
 import StaffPanel, { useCRMRole } from './StaffPanel.jsx';
+import TechnicianPanel from './TechnicianPanel.jsx';
 const supabase=createClient(
   import.meta.env.VITE_SUPABASE_URL,
   import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
@@ -977,7 +978,16 @@ const crmAccess = useCRMRole(supabase, session);
   if (session && crmAccess.loading) {
     return <div>Checking permissions...</div>;
   }
-
+if (session && !crmAccess.error &&
+      crmAccess.role === 'technician') {
+    return (
+      <TechnicianPanel
+        key={session.user.id}
+        supabase={supabase}
+        onLogout={logout}
+      />
+    );
+  }
   if (session && (crmAccess.error ||
       !['owner','manager','staff'].includes(crmAccess.role))) {
     return (
