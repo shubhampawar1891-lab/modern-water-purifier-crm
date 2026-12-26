@@ -142,7 +142,7 @@ export default function DashboardPanel({ supabase }) {
         history
       ] = await Promise.all([
         readAll(supabase, 'customers',
-          'id,name,area,warranty_expiry_date,next_service_date'),
+          'id,name,phone,area,warranty_expiry_date,next_service_date'),
 
         readAll(supabase, 'bookings',
           'id,customer_id,technician_id,work_type,scheduled_date,service_status,completed_date,service_charge,paid_amount,payment_due_date,payment_followup_date'),
@@ -379,7 +379,7 @@ export default function DashboardPanel({ supabase }) {
   const serviceReminders = customers.map(c => {
     const id = String(c.id);
     const h = latestHistory.get(id);
-    const d = day(h?.next_service_date || c.next_service_date);
+    const d = day(c.next_service_date || h?.next_service_date);
 
     const lastService = [
       day(h?.service_date),
@@ -391,14 +391,16 @@ export default function DashboardPanel({ supabase }) {
       day(b.scheduled_date) === d
     );
 
-    return {
+   return {
       name: c.name,
       area: c.area,
+      phone: c.phone,
       date: d,
-      valid: d && d > lastService && !alreadyBooked
+      alreadyBooked: alreadyBooked,
+      valid: d && d > lastService
     };
   }).filter(r =>
-    r.valid && r.date <= next7
+    r.valid && r.date <= addDays(now, 15)
   ).sort((a, b) => a.date.localeCompare(b.date));
 
   const techWork = new Map();
@@ -536,18 +538,50 @@ export default function DashboardPanel({ supabase }) {
       />
 
       <Table
-        title="Service Reminders - पुढील 7 दिवस"
-        headers={['Customer','Area','Service Date','Status']}
-        rows={serviceReminders.map(r => [
-          r.name,
-          r.area || '—',
-          dateText(r.date),
-          r.date < now ? 'Overdue' :
-          r.date === now ? 'Today' : 'Upcoming'
-        ])}
-        empty="सध्या सर्व्हिस रिमाइंडर नाहीत."
-      />
+  title="Service Reminders - पुढील 15 दिवस"
+  headers={['Customer','Area','Service Date','Status','Contact']}
+  rows={serviceReminders.map(r => {
+    const match = String(r.phone || '')
+      .replace(/\D/g, '')
+      .match(/^(?:91|0)?([6-9]\d{9})$/);
 
+    const mobile = match ? '91' + match[1] : '';
+
+    const message = encodeURIComponent(
+      `नमस्कार ${r.name}, Modern Water Purifier कडून आपल्या RO सर्व्हिसची आठवण देत आहोत. सर्व्हिससाठी कृपया संपर्क साधा. धन्यवाद!`
+    );
+
+    return [
+      r.name,
+      r.area || '-',
+      dateText(r.date),
+      <span style={{
+        color: r.date < now ? '#dc2626' : '#15803d',
+        fontWeight: 600
+      }}>
+        {r.date < now ? 'Overdue' :
+         r.date === now ? 'Today' : 'Upcoming'}
+        {r.alreadyBooked ? ' / Booked' : ''}
+      </span>,
+      mobile ? (
+        <div style={{display:'flex', gap:12}}>
+          <a href={`tel:+${mobile}`}>
+            Call
+          </a>
+          <a
+            href={`https://wa.me/${mobile}?text=${message}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            style={{color:'#15803d', fontWeight:600}}
+          >
+            WhatsApp
+          </a>
+        </div>
+      ) : 'Invalid Mobile'
+    ];
+  })}
+  empty="सध्या सर्व्हिस रिमाइंडर नाहीत."
+/>
       <Table
         title="AMC Expiry - पुढील 30 दिवस"
         headers={['Customer','Expiry Date','AMC Amount']}
