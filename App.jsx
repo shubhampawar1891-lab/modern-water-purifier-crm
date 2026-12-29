@@ -423,7 +423,7 @@ function AdminSettingsPanel({supabase,session,onImported,technicians}){
     </section>
     <section className="panel">
       <h2>App Information</h2>
-      <p>Modern Water Purifier CRM · v3.4</p>
+      <p>Modern Water Purifier CRM · v3.4.1</p>
       <p style={{color:'#64748b'}}>PWA / Android installation आणि अंतिम Backup & Recovery तपासणी पुढील अपडेटमध्ये.</p>
     </section>
   </div>;
@@ -613,6 +613,11 @@ export default function App(){
       kind,
       mode:row?'edit':'add'
     });
+  }
+
+  function openBillPhoto(row){
+    setSelected(row);
+    setDialog({kind:'booking',mode:'bill-photo'});
   }
 
   function openView(kind,row){
@@ -1105,6 +1110,7 @@ export default function App(){
                     onView={()=>openView('booking',b)}
                     onEdit={()=>openForm('booking',b)}
                   />
+                  <button type="button" className="primary" style={{marginTop:8,whiteSpace:'nowrap'}} disabled={busy} onClick={()=>openBillPhoto(b)}>Bill Photo / बिल प्रत</button>
                 </td>
               </tr>
             ))}
@@ -1138,6 +1144,7 @@ export default function App(){
                 <button type="button" disabled={busy} onClick={()=>openForm('booking',b)}>
                   <Pencil size={17}/> Edit
                 </button>
+                <button type="button" style={{gridColumn:'1/-1',background:'#117b96',color:'#fff',borderColor:'#117b96'}} disabled={busy} onClick={()=>openBillPhoto(b)}><FileText size={17}/> Bill Photo / बिल प्रत</button>
               </div>
             </article>
           ))}
@@ -1297,7 +1304,7 @@ if (session && !crmAccess.error &&
         </button>
 
         <div className="sideFoot">
-          Modern Water Purifier <span>v3.4</span>
+          Modern Water Purifier <span>v3.4.1</span>
         </div>
       </aside>
 
@@ -1740,6 +1747,13 @@ if (session && !crmAccess.error &&
         </div>
       </main>
 
+      {dialog?.mode==='bill-photo'&&selected&&
+        <Modal title="Bill Photo / बिल प्रत" onClose={closeDialog}>
+          <p><strong>{customerName(selected.customer_id)}</strong> · Booking #{selected.id}</p>
+          <BillPhotoPanel key={selected.id} supabase={supabase} bookingId={selected.id} canUpload={selected.service_status!=='cancelled'}/>
+          <div className="actions"><button type="button" onClick={closeDialog}>Close</button></div>
+        </Modal>
+      }
       {dialog?.mode==='view'&&selected&&
         <Modal
           title={
@@ -1765,7 +1779,7 @@ if (session && !crmAccess.error &&
         </Modal>
       }
 
-      {dialog&&dialog.mode!=='view'&&
+      {dialog&&['add','edit'].includes(dialog.mode)&&
         <Modal
           title={
             (dialog.mode==='edit'?'Edit ':'New ')+
