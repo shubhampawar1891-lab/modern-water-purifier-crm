@@ -1342,7 +1342,26 @@ if (session && !crmAccess.error &&
                 <option value="One-time Work">One-time Work</option>
               </select>
 
-              <div className="tableWrap"
+              <style>{`
+                .mwp-customers-mobile{display:none}
+                @media(max-width:700px){
+                  .mwp-customers-desktop{display:none}
+                  .mwp-customers-mobile{display:grid;gap:12px}
+                  .mwp-customer-card{border:1px solid #e1e8ef;border-radius:12px;padding:14px;background:#fff;min-width:0}
+                  .mwp-customer-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+                  .mwp-customer-name{font-size:16px;line-height:1.35;overflow-wrap:anywhere;min-width:0}
+                  .mwp-customer-contact{font-size:13px;color:#475569;margin-top:6px;overflow-wrap:anywhere}
+                  .mwp-customer-model{font-size:14px;font-weight:600;margin-top:12px;overflow-wrap:anywhere}
+                  .mwp-customer-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0}
+                  .mwp-customer-grid dt{font-size:11px;color:#64748b;margin-bottom:4px}
+                  .mwp-customer-grid dd{margin:0;font-size:13px;font-weight:600;overflow-wrap:anywhere}
+                  .mwp-customer-actions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px;gap:8px;padding-top:12px;border-top:1px solid #e7edf3}
+                  .mwp-customer-actions button{min-height:44px;border:1px solid #cbd5e1;border-radius:8px;background:white;color:#1b2c40;font:inherit;font-size:13px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:5px;cursor:pointer}
+                  .mwp-customer-actions button:last-child{color:#b91c1c}
+                  .mwp-customer-actions button:disabled{opacity:.5;cursor:default}
+                }
+              `}</style>
+              <div className="tableWrap mwp-customers-desktop"
                 style={{overflowX:'auto'}}>
                 <table style={{
                   minWidth:1050,color:'#111827'
@@ -1388,13 +1407,45 @@ if (session && !crmAccess.error &&
                     ))}
                   </tbody>
                 </table>
-
-                {!filteredCustomers.length&&
-                  <div className="empty">
-                    कोणतेही ग्राहक सापडले नाहीत.
-                  </div>
-                }
               </div>
+              <div className="mwp-customers-mobile" aria-label="Customer list">
+                {filteredCustomers.map(c=>(
+                  <article className="mwp-customer-card" key={c.id}>
+                    <div className="mwp-customer-heading">
+                      <strong className="mwp-customer-name">{c.name}</strong>
+                      <Status value={c.customer_status}/>
+                    </div>
+                    <div className="mwp-customer-contact">{c.phone||'—'}</div>
+                    <div className="mwp-customer-contact">{c.area||'—'}</div>
+                    <div className="mwp-customer-model">
+                      {[c.ro_brand,c.model].filter(Boolean).join(' / ')||'—'}
+                    </div>
+                    <dl className="mwp-customer-grid">
+                      <div><dt>Customer Type</dt><dd>{c.customer_type||'—'}</dd></div>
+                      <div><dt>Installation</dt><dd>{formatDate(c.installation_date)}</dd></div>
+                      <div><dt>Next Service</dt><dd>{formatDate(c.next_service_date)}</dd></div>
+                      <div><dt>Warranty Expiry</dt><dd>{formatDate(c.warranty_expiry_date)}</dd></div>
+                    </dl>
+                    <div className="mwp-customer-actions">
+                      <button type="button" disabled={busy} onClick={()=>openView('customer',c)}>
+                        <Eye size={17}/> View
+                      </button>
+                      <button type="button" disabled={busy} onClick={()=>openForm('customer',c)}>
+                        <Pencil size={17}/> Edit
+                      </button>
+                      <button type="button" title="Delete" aria-label="Delete customer" disabled={busy}
+                        onClick={()=>deleteCustomer(c)}>
+                        <Trash2 size={17}/>
+                      </button>
+                    </div>
+                  </article>
+                ))}
+              </div>
+              {!filteredCustomers.length&&
+                <div className="empty">
+                  कोणतेही ग्राहक सापडले नाहीत.
+                </div>
+              }
             </section>
           }
 
