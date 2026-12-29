@@ -422,8 +422,8 @@ function AdminSettingsPanel({supabase,session,onImported,technicians}){
     </section>
     <section className="panel">
       <h2>App Information</h2>
-      <p>Modern Water Purifier CRM · v3.1</p>
-      <p style={{color:'#64748b'}}>Billing-Stock/Payment integration आणि PWA / Android installation पुढील अपडेटमध्ये जोडले जातील.</p>
+      <p>Modern Water Purifier CRM · v3.2</p>
+      <p style={{color:'#64748b'}}>Billing-Payment integration आणि PWA / Android installation पुढील अपडेटमध्ये जोडले जातील.</p>
     </section>
   </div>;
 }
@@ -1296,7 +1296,7 @@ if (session && !crmAccess.error &&
         </button>
 
         <div className="sideFoot">
-          Modern Water Purifier <span>v3.1</span>
+          Modern Water Purifier <span>v3.2</span>
         </div>
       </aside>
 
