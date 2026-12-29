@@ -10,6 +10,7 @@ import AMCPanel from './AMCPanel.jsx';
 import ServiceRulesPanel,{fetchRules,addMonths} from './ServiceRules.jsx';
 import ReminderSettingsPanel from './ReminderSettings.jsx';
 import CustomerDataIO from './CustomerDataIO.jsx';
+import UserAccessPanel from './UserAccessPanel.jsx';
 import PaymentsPanel from './PaymentsPanel.jsx';
 import DashboardPanel from './DashboardPanel.jsx';
 import StaffPanel, { useCRMRole } from './StaffPanel.jsx';
@@ -330,7 +331,7 @@ function Details({items}){
 
 
 const businessSettingsFields='business_name,business_phone,whatsapp_phone,business_address,business_email';
-function AdminSettingsPanel({supabase,session,onImported}){
+function AdminSettingsPanel({supabase,session,onImported,technicians}){
   const [profile,setProfile]=useState(null);
   const [baseline,setBaseline]=useState(null);
   const [loading,setLoading]=useState(true);
@@ -403,6 +404,7 @@ function AdminSettingsPanel({supabase,session,onImported}){
     <ServiceRulesPanel supabase={supabase}/>
     <ReminderSettingsPanel supabase={supabase}/>
     <CustomerDataIO supabase={supabase} onImported={onImported}/>
+    <UserAccessPanel supabase={supabase} technicians={technicians}/>
     <section className="panel">
       <h2>Security / सुरक्षा</h2>
       <p style={{color:'#15803d',fontWeight:600}}>Owner / Admin access</p>
@@ -416,8 +418,8 @@ function AdminSettingsPanel({supabase,session,onImported}){
     </section>
     <section className="panel">
       <h2>App Information</h2>
-      <p>Modern Water Purifier CRM · v2.8</p>
-      <p style={{color:'#64748b'}}>User Management आणि PWA यापुढील अपडेटमध्ये जोडले जातील.</p>
+      <p>Modern Water Purifier CRM · v2.9</p>
+      <p style={{color:'#64748b'}}>PWA / Android installation पुढील अपडेटमध्ये जोडले जाईल.</p>
     </section>
   </div>;
 }
@@ -1290,7 +1292,7 @@ if (session && !crmAccess.error &&
         </button>
 
         <div className="sideFoot">
-          Modern Water Purifier <span>v2.8</span>
+          Modern Water Purifier <span>v2.9</span>
         </div>
       </aside>
 
@@ -1718,7 +1720,7 @@ if (session && !crmAccess.error &&
           {page==='Service History'&&<ServiceHistoryPanel customers={customers}/>}
 {page==='AMC & Warranty'&&<AMCPanel supabase={supabase}/>}
 {page==='Payments'&&<PaymentsPanel supabase={supabase}/>}
-{page==='Settings'&&crmAccess.role==='owner'&&<AdminSettingsPanel key={session.user.id} supabase={supabase} session={session} onImported={async()=>setCustomers(await loadRows('customers'))}/>}
+{page==='Settings'&&crmAccess.role==='owner'&&<AdminSettingsPanel key={session.user.id} supabase={supabase} session={session} technicians={technicians} onImported={async()=>setCustomers(await loadRows('customers'))}/>}
 {page==='Settings'&&crmAccess.role!=='owner'&&<section className="panel"><p>प्रवेश नाही / Access denied.</p><button type="button" onClick={()=>goPage('Dashboard')}>Dashboard</button></section>}
 
           <footer>
