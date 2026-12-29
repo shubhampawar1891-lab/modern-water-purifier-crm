@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import {fetchRules,addMonths} from './ServiceRules.jsx';
 
 const today = () =>
   new Date(Date.now() + 19800000).toISOString().slice(0, 10);
@@ -15,13 +16,9 @@ function addDays(date, days) {
   return d.toISOString().slice(0, 10);
 }
 
-function annualEnd(date) {
-  if (!date) return '';
-  const d = new Date(date + 'T00:00:00Z');
-  if (isNaN(d.getTime())) return '';
-  d.setUTCFullYear(d.getUTCFullYear() + 1);
-  d.setUTCDate(d.getUTCDate() - 1);
-  return d.toISOString().slice(0, 10);
+function annualEnd(date,months) {
+  const next=addMonths(date,months);
+  return next?addDays(next,-1):'';
 }
 
 function coverageStatus(start, end) {
@@ -119,7 +116,11 @@ export default function AMCPanel({ supabase }) {
       .toLowerCase()
       .includes(search.trim().toLowerCase());
 
-  function newAMC(previous = null) {
+  async function newAMC(previous = null) {
+    if(busy)return;
+    setBusy(true);setError('');
+    let rules;
+    try{rules=await fetchRules(supabase);}catch(e){setError(e.message||'Unable to load AMC rules');return;}finally{setBusy(false);}
     const start = previous?.end_date >= today()
       ? addDays(previous.end_date, 1)
       : today();
@@ -134,7 +135,9 @@ export default function AMCPanel({ supabase }) {
       amount: previous?.amount ?? '',
       payment_status: 'Pending',
       notes: '',
-      id: null
+      id: null,
+      amc_months:rules.amc_months,
+      included_services:rules.included_services
     });
   }
 
@@ -147,6 +150,7 @@ export default function AMCPanel({ supabase }) {
       customer_id: a.customer_id,
       start_date: a.start_date,
       end_date: a.end_date,
+      included_services: a.included_services,
       amount: a.amount ?? '',
       payment_status: a.payment_status || 'Pending',
       notes: a.notes || ''
@@ -158,7 +162,7 @@ export default function AMCPanel({ supabase }) {
   }
 
   const end = form
-    ? (form.id ? form.end_date : annualEnd(form.start_date))
+    ? (form.id ? form.end_date : annualEnd(form.start_date,form.amc_months))
     : '';
 
   async function save(e) {
@@ -237,7 +241,7 @@ export default function AMCPanel({ supabase }) {
             contract_type: 'AMC',
             start_date: form.start_date,
             end_date: end,
-            included_services: 2
+            included_services: form.included_services
           })
           .select('id')
           .single();
@@ -453,7 +457,7 @@ export default function AMCPanel({ supabase }) {
 
             <label>
               Included Services
-              <input style={field} value="2" readOnly />
+              <input style={field} value={form.included_services} readOnly />
             </label>
 
             <label>
