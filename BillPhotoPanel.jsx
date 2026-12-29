@@ -76,8 +76,10 @@ export default function BillPhotoPanel({supabase,bookingId,canUpload=true,onClos
   <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:8,flexWrap:'wrap'}}><h3 style={{margin:'5px 0'}}>बिल फोटो / Manual Bill Copy</h3>{onClose&&<button type="button" style={action} disabled={busy} onClick={onClose}>Close</button>}</div>
   <p style={{margin:'8px 0',color:'#475569'}}>Booking #{id} · Technician ने दिलेल्या हस्तलिखित बिलाची प्रत.</p>
   {canUpload&&<><div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
-   <input ref={camera} type="file" accept="image/*" capture="environment" onChange={choose} hidden disabled={busy}/>
-   <input ref={gallery} type="file" accept="image/*" onChange={choose} hidden disabled={busy}/>
+   <div style={{display:'none'}} aria-hidden="true">
+     <input ref={camera} type="file" accept="image/*" capture="environment" onChange={choose} disabled={busy}/>
+     <input ref={gallery} type="file" accept="image/*" onChange={choose} disabled={busy}/>
+   </div>
    <button type="button" style={action} disabled={busy} onClick={()=>camera.current?.click()}>📷 Camera</button>
    <button type="button" style={action} disabled={busy} onClick={()=>gallery.current?.click()}>Gallery / फोटो निवडा</button>
   </div>{file&&<div style={{marginTop:10}}><p>{file.name}</p><button type="button" style={primary} disabled={busy} onClick={upload}>{busy?'Uploading...':'Save Bill Photo'}</button> <button type="button" style={action} disabled={busy} onClick={()=>setFile(null)}>Cancel</button></div>}</>}
