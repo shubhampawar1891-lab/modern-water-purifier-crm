@@ -19,6 +19,7 @@ import StaffPanel, { useCRMRole } from './StaffPanel.jsx';
 import TechnicianPanel from './TechnicianPanel.jsx';
 import CompletionAudit from './CompletionAudit.jsx';
 import BillPhotoPanel from './BillPhotoPanel.jsx';
+import PhotoBackupPanel from './PhotoBackupPanel.jsx';
 const supabase=createClient(
   import.meta.env.VITE_SUPABASE_URL,
   import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
@@ -419,12 +420,13 @@ function AdminSettingsPanel({supabase,session,onImported,technicians}){
     <section className="panel">
       <h2>Backup & Recovery</h2>
       <p>Business data आणि structure च्या स्वतंत्र प्रती Private Library मध्ये सुरक्षित केल्या आहेत. Daily backup task चे यश त्याच्या स्वतंत्र रनमध्ये तपासा.</p>
-      <p style={{color:'#64748b'}}>Customer CSV/JSON export उपलब्ध आहे. Full database backup download आणि restore अद्याप तयार झालेले नाहीत. बिलांचे फोटो स्वतंत्र Private Storage मध्ये आहेत; त्यांचा स्वतंत्र backup अजून जोडलेला नाही.</p>
+      <p style={{color:'#64748b'}}>Customer CSV/JSON export उपलब्ध आहे. Full database backup download आणि restore अद्याप तयार झालेले नाहीत. बिलांचे फोटो Private Storage मध्ये आहेत; खाली स्वतंत्र ZIP export उपलब्ध आहे.</p>
     </section>
+    <PhotoBackupPanel supabase={supabase}/>
     <section className="panel">
       <h2>App Information</h2>
-      <p>Modern Water Purifier CRM · v3.4.1</p>
-      <p style={{color:'#64748b'}}>PWA / Android installation आणि अंतिम Backup & Recovery तपासणी पुढील अपडेटमध्ये.</p>
+      <p>Modern Water Purifier CRM · v3.5</p>
+      <p style={{color:'#64748b'}}>Android / iPhone PWA installation उपलब्ध आहे. इंटरनेट आवश्यक आहे. पूर्ण database restore आणि automatic photo backup अजून बाकी आहेत.</p>
     </section>
   </div>;
 }
@@ -1304,7 +1306,7 @@ if (session && !crmAccess.error &&
         </button>
 
         <div className="sideFoot">
-          Modern Water Purifier <span>v3.4.1</span>
+          Modern Water Purifier <span>v3.5</span>
         </div>
       </aside>
 
