@@ -931,8 +931,29 @@ export default function App(){
 
   function bookingTable(rows){
     return(
-      <div className="tableWrap"
-        style={{overflowX:'auto'}}>
+      <div className="mwp-booking-lists">
+        <style>{`
+          .mwp-bookings-mobile{display:none}
+          @media(max-width:700px){
+            .mwp-bookings-desktop{display:none}
+            .mwp-bookings-mobile{display:grid;gap:12px}
+            .mwp-booking-card{border:1px solid #e1e8ef;border-radius:12px;padding:14px;background:#fff;min-width:0}
+            .mwp-booking-card-header{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+            .mwp-booking-card-customer{min-width:0;overflow-wrap:anywhere}
+            .mwp-booking-card-id{font-size:12px;color:#64748b;display:block;margin-bottom:4px}
+            .mwp-booking-card-name{display:block;font-size:16px;line-height:1.35}
+            .mwp-booking-card-phone{display:block;color:#475569;font-size:13px;margin-top:4px}
+            .mwp-booking-card-work{font-weight:600;font-size:14px;margin-top:12px;overflow-wrap:anywhere}
+            .mwp-booking-card-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0}
+            .mwp-booking-card-grid dt{font-size:11px;color:#64748b;margin-bottom:4px}
+            .mwp-booking-card-grid dd{margin:0;font-weight:600;font-size:13px;overflow-wrap:anywhere}
+            .mwp-booking-card-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;border-top:1px solid #e7edf3;padding-top:12px}
+            .mwp-booking-card-actions button{min-height:44px;border:1px solid #cbd5e1;border-radius:8px;background:white;color:#1b2c40;font:inherit;font-size:13px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer}
+            .mwp-booking-card-actions button:disabled{opacity:.5;cursor:default}
+          }
+        `}</style>
+        <div className="tableWrap mwp-bookings-desktop"
+          style={{overflowX:'auto'}}>
 
         <table style={{minWidth:1080,color:'#111827'}}>
           <thead>
@@ -978,7 +999,38 @@ export default function App(){
             ))}
           </tbody>
         </table>
+        </div>
 
+        <div className="mwp-bookings-mobile" aria-label="Service bookings">
+          {rows.map(b=>(
+            <article className="mwp-booking-card" key={b.id}>
+              <div className="mwp-booking-card-header">
+                <div className="mwp-booking-card-customer">
+                  <span className="mwp-booking-card-id">Booking #{b.id}</span>
+                  <strong className="mwp-booking-card-name">{customerName(b.customer_id)}</strong>
+                  <span className="mwp-booking-card-phone">{customerById(b.customer_id)?.phone||'—'}</span>
+                </div>
+                <Status value={b.service_status}/>
+              </div>
+              <div className="mwp-booking-card-work">{b.work_type||'—'}</div>
+              <dl className="mwp-booking-card-grid">
+                <div><dt>Service Date</dt><dd>{formatDate(b.scheduled_date)}</dd></div>
+                <div><dt>Technician</dt><dd>{technicianName(b.technician_id)}</dd></div>
+                <div><dt>Booking Date</dt><dd>{formatDate(b.booking_date)}</dd></div>
+                <div><dt>Source</dt><dd>{b.booking_source||'—'}</dd></div>
+                <div><dt>Service Charge</dt><dd>{money(b.service_charge)}</dd></div>
+              </dl>
+              <div className="mwp-booking-card-actions">
+                <button type="button" disabled={busy} onClick={()=>openView('booking',b)}>
+                  <Eye size={17}/> View
+                </button>
+                <button type="button" disabled={busy} onClick={()=>openForm('booking',b)}>
+                  <Pencil size={17}/> Edit
+                </button>
+              </div>
+            </article>
+          ))}
+        </div>
         {!rows.length&&
           <div className="empty">अजून बुकिंग नाही.</div>
         }
