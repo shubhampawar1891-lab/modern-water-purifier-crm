@@ -19,18 +19,27 @@ export function useCRMRole(supabase, session) {
 
     if (!id) return;
 
+    let checking=false;
+    let signature=null;
     async function checkRole() {
+      if(!active||checking||document.visibilityState==='hidden')return;
+      checking=true;
       try {
         const { data, error } = await supabase
           .from('crm_user_roles')
-          .select('role')
+          .select('role,technician_id')
           .eq('user_id', id)
           .maybeSingle();
 
         if (error) throw error;
-
         if (active) {
-          setResult({
+          const nextSignature=(data?.role||'')+':'+(data?.technician_id??'');
+          if(signature!==null&&signature!==nextSignature){
+            window.location.reload();
+            return;
+          }
+          signature=nextSignature;
+          setResult(prev=>prev?.id===id&&prev?.role===(data?.role||'')&&!prev?.error?prev:{
             id,
             role: data?.role || '',
             error: ''
@@ -44,13 +53,19 @@ export function useCRMRole(supabase, session) {
             error: e.message || 'Role check failed'
           });
         }
-      }
+      } finally {checking=false;}
     }
 
     checkRole();
+    const timer=window.setInterval(checkRole,60000);
+    window.addEventListener('focus',checkRole);
+    document.addEventListener('visibilitychange',checkRole);
 
     return () => {
       active = false;
+      window.clearInterval(timer);
+      window.removeEventListener('focus',checkRole);
+      document.removeEventListener('visibilitychange',checkRole);
     };
 
   }, [supabase, id]);
