@@ -1,6 +1,7 @@
 import React, {
   useState, useEffect, useCallback, useRef
 } from 'react';
+import {fetchReminderSettings} from './ReminderSettings.jsx';
 
 const today = () =>
   new Date(Date.now() + 19800000).toISOString().slice(0,10);
@@ -41,7 +42,7 @@ const colors = {
   'Date Not Set': '#64748b'
 };
 
-function reminderStatus(due, followup) {
+function reminderStatus(due, followup, upcomingDays) {
   const dates = [due, followup].filter(Boolean).sort();
 
   if (!dates.length) return 'Date Not Set';
@@ -54,7 +55,7 @@ function reminderStatus(due, followup) {
 
   if (days < 0) return 'Overdue';
   if (days === 0) return 'Due Today';
-  if (days <= 3) return 'Upcoming';
+  if (days <= upcomingDays) return 'Upcoming';
 
   return 'Scheduled';
 }
@@ -106,7 +107,7 @@ export default function PaymentFollowupPanel({
     setError('');
 
     try {
-      const [customers, bookings, amc] =
+      const [customers, bookings, amc, reminders] =
         await Promise.all([
           readAll(() =>
             supabase.from('customers')
@@ -123,7 +124,8 @@ export default function PaymentFollowupPanel({
             supabase.from('amc_contracts').select(
               'id,customer_id,amount,paid_amount,payment_due_date,payment_followup_date,payment_followup_notes'
             ).eq('contract_type', 'AMC')
-          )
+          ),
+          fetchReminderSettings(supabase)
         ]);
 
       const customerOf = id =>
@@ -157,7 +159,7 @@ export default function PaymentFollowupPanel({
 
         status: reminderStatus(
           r.payment_due_date,
-          r.payment_followup_date
+          r.payment_followup_date, reminders.payment_days
         )
       })).filter(r => r.pending > 0);
 
