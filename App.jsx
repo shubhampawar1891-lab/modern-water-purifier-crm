@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import AMCPanel from './AMCPanel.jsx';
 import ServiceRulesPanel,{fetchRules,addMonths} from './ServiceRules.jsx';
+import ReminderSettingsPanel from './ReminderSettings.jsx';
 import PaymentsPanel from './PaymentsPanel.jsx';
 import DashboardPanel from './DashboardPanel.jsx';
 import StaffPanel, { useCRMRole } from './StaffPanel.jsx';
@@ -399,6 +400,7 @@ function AdminSettingsPanel({supabase,session}){
       </form>}
     </section>
     <ServiceRulesPanel supabase={supabase}/>
+    <ReminderSettingsPanel supabase={supabase}/>
     <section className="panel">
       <h2>Security / सुरक्षा</h2>
       <p style={{color:'#15803d',fontWeight:600}}>Owner / Admin access</p>
@@ -412,8 +414,8 @@ function AdminSettingsPanel({supabase,session}){
     </section>
     <section className="panel">
       <h2>App Information</h2>
-      <p>Modern Water Purifier CRM · v2.6</p>
-      <p style={{color:'#64748b'}}>Reminder Settings, Import/Export, User Management आणि PWA यापुढील अपडेटमध्ये जोडले जातील.</p>
+      <p>Modern Water Purifier CRM · v2.7</p>
+      <p style={{color:'#64748b'}}>Import/Export, User Management आणि PWA यापुढील अपडेटमध्ये जोडले जातील.</p>
     </section>
   </div>;
 }
@@ -1286,7 +1288,7 @@ if (session && !crmAccess.error &&
         </button>
 
         <div className="sideFoot">
-          Modern Water Purifier <span>v2.6</span>
+          Modern Water Purifier <span>v2.7</span>
         </div>
       </aside>
 
