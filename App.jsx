@@ -1517,7 +1517,25 @@ if (session && !crmAccess.error &&
                 <option value="Inactive">Inactive</option>
               </select>
 
-              <div className="tableWrap"
+              <style>{`
+  .mwp-technicians-mobile{display:none}
+  @media(max-width:700px){
+    .mwp-technicians-desktop{display:none}
+    .mwp-technicians-mobile{display:grid;gap:12px}
+    .mwp-technicians-card{border:1px solid #e1e8ef;border-radius:12px;padding:14px;background:#fff;min-width:0;overflow-wrap:anywhere}
+    .mwp-technicians-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+    .mwp-technicians-name{display:block;font-size:16px;line-height:1.35}
+    .mwp-technicians-sub{display:block;font-size:13px;color:#64748b;margin-bottom:5px}
+    .mwp-technicians-phone{display:block;font-size:13px;color:#475569;margin-top:6px}
+    .mwp-technicians-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0}
+    .mwp-technicians-grid dt{font-size:11px;color:#64748b;margin-bottom:4px}
+    .mwp-technicians-grid dd{margin:0;font-size:13px;font-weight:600;overflow-wrap:anywhere}
+    .mwp-technicians-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding-top:12px;border-top:1px solid #e7edf3}
+    .mwp-technicians-actions button{min-height:44px;border:1px solid #cbd5e1;border-radius:8px;background:white;color:#1b2c40;font:inherit;font-size:13px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer}
+    .mwp-technicians-actions button:disabled{opacity:.5;cursor:default}
+  }
+`}</style>
+              <div className="tableWrap mwp-technicians-desktop"
                 style={{overflowX:'auto'}}>
 
                 <table style={{color:'#111827'}}>
@@ -1562,6 +1580,29 @@ if (session && !crmAccess.error &&
                     अजून Technician नोंदवलेले नाहीत.
                   </div>
                 }
+              </div>
+              <div className="mwp-technicians-mobile">
+                {filteredTechnicians.map(t=>(
+                  <article key={t.id} className="mwp-technicians-card">
+                    <div className="mwp-technicians-heading">
+                      <b className="mwp-technicians-name">{t.technician_name}</b>
+                      <Status value={t.status}/>
+                    </div>
+                    <span className="mwp-technicians-phone">{t.phone_number||'—'}</span>
+                    <dl className="mwp-technicians-grid">
+                      <div><dt>Joining Date</dt><dd>{formatDate(t.joining_date)}</dd></div>
+                      <div><dt>Assigned Jobs</dt><dd>{errors.bookings?'—':bookings.filter(b=>
+                        String(b.technician_id)===String(t.id)
+                        &&['pending','in_progress'].includes(b.service_status)
+                      ).length}</dd></div>
+                    </dl>
+                    <div className="mwp-technicians-actions">
+                      <button type="button" disabled={busy} onClick={()=>openView('technician',t)}><Eye size={16}/> View</button>
+                      <button type="button" disabled={busy} onClick={()=>openForm('technician',t)}><Pencil size={16}/> Edit</button>
+                    </div>
+                  </article>
+                ))}
+                {!filteredTechnicians.length&&<div className="empty">अजून Technician नोंदवलेले नाहीत.</div>}
               </div>
             </section>
           }
@@ -1968,7 +2009,25 @@ function ServiceHistoryPanel({customers}){
 
       {error&&<p style={{color:'#dc2626'}}>{error}</p>}
 
-      <div className="tableWrap"
+      <style>{`
+  .mwp-history-mobile{display:none}
+  @media(max-width:700px){
+    .mwp-history-desktop{display:none}
+    .mwp-history-mobile{display:grid;gap:12px}
+    .mwp-history-card{border:1px solid #e1e8ef;border-radius:12px;padding:14px;background:#fff;min-width:0;overflow-wrap:anywhere}
+    .mwp-history-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+    .mwp-history-name{display:block;font-size:16px;line-height:1.35}
+    .mwp-history-sub{display:block;font-size:13px;color:#64748b;margin-bottom:5px}
+    .mwp-history-phone{display:block;font-size:13px;color:#475569;margin-top:6px}
+    .mwp-history-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0}
+    .mwp-history-grid dt{font-size:11px;color:#64748b;margin-bottom:4px}
+    .mwp-history-grid dd{margin:0;font-size:13px;font-weight:600;overflow-wrap:anywhere}
+    .mwp-history-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding-top:12px;border-top:1px solid #e7edf3}
+    .mwp-history-actions button{min-height:44px;border:1px solid #cbd5e1;border-radius:8px;background:white;color:#1b2c40;font:inherit;font-size:13px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer}
+    .mwp-history-actions button:disabled{opacity:.5;cursor:default}
+  }
+`}</style>
+      <div className="tableWrap mwp-history-desktop"
         style={{overflowX:'auto'}}>
 
         <table style={{
@@ -2036,6 +2095,34 @@ function ServiceHistoryPanel({customers}){
             सेवा इतिहास सापडला नाही.
           </div>
         }
+      </div>
+
+      <div className="mwp-history-mobile">
+        {filtered.map(h=>(
+          <article key={h.id} className="mwp-history-card">
+            <span className="mwp-history-sub">Booking {h.booking_id?'#'+h.booking_id:'—'}</span>
+            <b className="mwp-history-name">{customer(h.customer_id)?.name||'—'}</b>
+            <span className="mwp-history-phone">{customer(h.customer_id)?.phone||'—'}</span>
+            <div style={{fontWeight:600,marginTop:12}}>{h.service_type||'—'}</div>
+            <dl className="mwp-history-grid">
+              {[
+                ['Service Date',formatDate(h.service_date)],
+                ['Technician',h.technician_name||'—'],
+                ['Charge',money(h.service_charge)],
+                ['Paid',money(h.paid_amount),'#15803d'],
+                ['Pending',money(h.pending_amount),'#dc2626'],
+                ['Next Service',formatDate(h.next_service_date)]
+              ].map(([label,value,color])=>(
+                <div key={label}><dt>{label}</dt><dd style={{color}}>{value}</dd></div>
+              ))}
+            </dl>
+            <div className="mwp-history-actions">
+              <button type="button" disabled={busy} onClick={()=>view(h)}><Eye size={16}/> View</button>
+              <button type="button" disabled={busy} onClick={()=>edit(h)}><Pencil size={16}/> Edit</button>
+            </div>
+          </article>
+        ))}
+        {!loading&&!error&&!filtered.length&&<div className="empty">सेवा इतिहास सापडला नाही.</div>}
       </div>
 
       {mode==='view'&&selected&&
