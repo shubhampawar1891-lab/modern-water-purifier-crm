@@ -4,7 +4,7 @@ import {
   LayoutDashboard,Users,CalendarDays,Wrench,
   ShieldCheck,Wallet,UserCog,Menu,Search,Plus,
   Droplets,ArrowUpRight,Clock3,CheckCircle2,X,
-  LogOut,Eye,Pencil,Trash2,Settings
+  LogOut,Eye,Pencil,Trash2,Settings,FileText
 } from 'lucide-react';
 import AMCPanel from './AMCPanel.jsx';
 import ServiceRulesPanel,{fetchRules,addMonths} from './ServiceRules.jsx';
@@ -12,6 +12,7 @@ import ReminderSettingsPanel from './ReminderSettings.jsx';
 import CustomerDataIO from './CustomerDataIO.jsx';
 import UserAccessPanel from './UserAccessPanel.jsx';
 import PaymentsPanel from './PaymentsPanel.jsx';
+import BillingPanel from './BillingPanel.jsx';
 import DashboardPanel from './DashboardPanel.jsx';
 import StaffPanel, { useCRMRole } from './StaffPanel.jsx';
 import TechnicianPanel from './TechnicianPanel.jsx';
@@ -27,6 +28,7 @@ const nav=[
   ['Bookings','सेवा बुकिंग',CalendarDays],
   ['Service History','सेवा इतिहास',Wrench],
   ['AMC & Warranty','AMC आणि Warranty',ShieldCheck],
+  ['Billing','बिल व कोटेशन',FileText],
   ['Payments','पेमेंट',Wallet],
   ['Technicians','Technicians',UserCog],
   ['Settings','सेटिंग्ज',Settings]
@@ -418,8 +420,8 @@ function AdminSettingsPanel({supabase,session,onImported,technicians}){
     </section>
     <section className="panel">
       <h2>App Information</h2>
-      <p>Modern Water Purifier CRM · v2.9</p>
-      <p style={{color:'#64748b'}}>PWA / Android installation पुढील अपडेटमध्ये जोडले जाईल.</p>
+      <p>Modern Water Purifier CRM · v3.0</p>
+      <p style={{color:'#64748b'}}>Shop/Godown Stock, Billing-Payment integration आणि PWA / Android installation पुढील अपडेटमध्ये जोडले जातील.</p>
     </section>
   </div>;
 }
@@ -1274,7 +1276,7 @@ if (session && !crmAccess.error &&
 
         <div className="sideLabel">MAIN MENU</div>
 
-        {nav.filter(([en])=>en!=='Settings'||crmAccess.role==='owner').map(([en,mr,I])=>(
+        {nav.filter(([en])=>!['Settings','Billing'].includes(en)||crmAccess.role==='owner').map(([en,mr,I])=>(
           <button key={en}
             className={'navItem '+(page===en?'active':'')}
             onClick={()=>goPage(en)}>
@@ -1292,7 +1294,7 @@ if (session && !crmAccess.error &&
         </button>
 
         <div className="sideFoot">
-          Modern Water Purifier <span>v2.9</span>
+          Modern Water Purifier <span>v3.0</span>
         </div>
       </aside>
 
@@ -1321,7 +1323,7 @@ if (session && !crmAccess.error &&
               <p>तुमच्या RO Service Business चा संपूर्ण आढावा.</p>
             </div>
 
-            {page!=='Settings'&&<button className="primary"
+            {!['Settings','Billing'].includes(page)&&<button className="primary"
               disabled={dataLoading||busy}
               onClick={()=>openForm(
                 page==='Bookings'?'booking':
@@ -1720,6 +1722,8 @@ if (session && !crmAccess.error &&
           {page==='Service History'&&<ServiceHistoryPanel customers={customers}/>}
 {page==='AMC & Warranty'&&<AMCPanel supabase={supabase}/>}
 {page==='Payments'&&<PaymentsPanel supabase={supabase}/>}
+{page==='Billing'&&crmAccess.role==='owner'&&<BillingPanel supabase={supabase} customers={customers}/>}
+{page==='Billing'&&crmAccess.role!=='owner'&&<section className="panel"><p>प्रवेश नाही / Access denied.</p></section>}
 {page==='Settings'&&crmAccess.role==='owner'&&<AdminSettingsPanel key={session.user.id} supabase={supabase} session={session} technicians={technicians} onImported={async()=>setCustomers(await loadRows('customers'))}/>}
 {page==='Settings'&&crmAccess.role!=='owner'&&<section className="panel"><p>प्रवेश नाही / Access denied.</p><button type="button" onClick={()=>goPage('Dashboard')}>Dashboard</button></section>}
 
