@@ -302,6 +302,28 @@ export default function AMCPanel({ supabase }) {
 
   return (
     <section className="panel">
+      <style>{`
+        .mwp-coverage-mobile{display:none}
+        @media(max-width:700px){
+          .mwp-coverage-stats{grid-template-columns:repeat(2,minmax(0,1fr)) !important}
+          .mwp-coverage-stats > div{padding:12px !important;min-width:0}
+          .mwp-coverage-stats small{overflow-wrap:anywhere}
+          .mwp-coverage-stats h2{margin:5px 0 0}
+          .mwp-coverage-desktop{display:none}
+          .mwp-coverage-mobile{display:grid;gap:12px}
+          .mwp-coverage-card{border:1px solid #e1e8ef;border-radius:12px;padding:14px;background:#fff;min-width:0}
+          .mwp-coverage-heading{display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:8px}
+          .mwp-coverage-name{font-size:16px;line-height:1.35;overflow-wrap:anywhere;min-width:0}
+          .mwp-coverage-status{font-size:13px;font-weight:600}
+          .mwp-coverage-contact{font-size:13px;color:#475569;margin-top:6px;overflow-wrap:anywhere}
+          .mwp-coverage-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0}
+          .mwp-coverage-grid dt{font-size:11px;color:#64748b;margin-bottom:4px}
+          .mwp-coverage-grid dd{margin:0;font-size:13px;font-weight:600;overflow-wrap:anywhere}
+          .mwp-coverage-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding-top:12px;border-top:1px solid #e7edf3}
+          .mwp-coverage-actions button{min-height:44px;border:1px solid #cbd5e1;border-radius:8px;background:white;color:#1b2c40;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+          .mwp-coverage-actions button:disabled{opacity:.5;cursor:default}
+        }
+      `}</style>
       <div style={{
         display: 'flex', alignItems: 'center',
         justifyContent: 'space-between',
@@ -338,7 +360,7 @@ export default function AMCPanel({ supabase }) {
         </button>
       </div>
 
-      <div style={grid}>
+      <div className="mwp-coverage-stats" style={grid}>
         {['Active', 'Expiring Soon', 'Expired', 'Upcoming']
           .map(s => (
             <div key={s} style={{
@@ -491,7 +513,8 @@ export default function AMCPanel({ supabase }) {
       )}
 
       {loading ? <p>Loading records...</p> : (
-        <div style={{ overflowX: 'auto' }}>
+        <div>
+          <div className="mwp-coverage-desktop" style={{ overflowX: 'auto' }}>
           <table style={{
             width: '100%',
             borderCollapse: 'collapse',
@@ -567,6 +590,38 @@ export default function AMCPanel({ supabase }) {
               ))}
             </tbody>
           </table>
+          </div>
+          <div className="mwp-coverage-mobile" aria-label={tab + ' records'}>
+            {rows.map(a => (
+              <article className="mwp-coverage-card" key={a.id}>
+                <div className="mwp-coverage-heading">
+                  <strong className="mwp-coverage-name">{a.customer?.name || 'Unknown'}</strong>
+                  <span className="mwp-coverage-status" style={{color:colors[a.status]}}>{a.status}</span>
+                </div>
+                <div className="mwp-coverage-contact">{a.customer?.phone || '—'}</div>
+                {a.customer?.area && <div className="mwp-coverage-contact">{a.customer.area}</div>}
+                <dl className="mwp-coverage-grid">
+                  <div><dt>Start Date</dt><dd>{dateText(a.start_date)}</dd></div>
+                  <div><dt>Expiry Date</dt><dd>{dateText(a.end_date)}</dd></div>
+                  {tab === 'AMC' && (
+                    <>
+                      <div><dt>AMC Amount</dt><dd>{money(a.amount)}</dd></div>
+                      <div><dt>Payment Status</dt><dd>{a.payment_status || '—'}</dd></div>
+                      <div><dt>Total Services</dt><dd>{a.included_services}</dd></div>
+                      <div><dt>Completed</dt><dd>{servicesUsed(a.id)}</dd></div>
+                      <div><dt>Remaining</dt><dd>{Math.max(0, a.included_services - servicesUsed(a.id))}</dd></div>
+                    </>
+                  )}
+                </dl>
+                {tab === 'AMC' && (
+                  <div className="mwp-coverage-actions">
+                    <button type="button" disabled={busy} onClick={() => editAMC(a)}>Edit</button>
+                    <button type="button" disabled={busy} onClick={() => newAMC(a)}>Renew</button>
+                  </div>
+                )}
+              </article>
+            ))}
+          </div>
 
           {!rows.length && (
             <p style={{ padding: 15 }}>
