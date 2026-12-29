@@ -45,3 +45,23 @@ textarea {
   color: #111111 !important;
   font-weight: 600 !important;
 }
+
+/* Keep native iOS date controls inside mobile form columns. */
+@media (max-width: 700px) {
+  form label { min-width: 0; max-width: 100%; }
+  input[type="date"], input[type="datetime-local"] {
+    display: block;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+    min-height: 44px;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+  input[type="date"]::-webkit-date-and-time-value,
+  input[type="datetime-local"]::-webkit-date-and-time-value {
+    min-width: 0;
+    text-align: left;
+  }
+}
