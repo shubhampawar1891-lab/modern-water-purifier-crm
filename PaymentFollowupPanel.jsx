@@ -285,6 +285,24 @@ export default function PaymentFollowupPanel({
       paddingTop: 18,
       borderTop: '1px solid #dbeafe'
     }}>
+      <style>{`
+        .mwp-follow-mobile{display:none}
+        @media(max-width:700px){
+          .mwp-follow-stats{grid-template-columns:repeat(2,minmax(0,1fr)) !important}
+          .mwp-follow-stats > button{padding:12px !important;min-width:0;overflow-wrap:anywhere;white-space:normal}
+          .mwp-follow-stats h2{margin:5px 0 0}
+          .mwp-follow-desktop{display:none}
+          .mwp-follow-mobile{display:grid;gap:12px}
+          .mwp-follow-card{border:1px solid #e1e8ef;border-radius:12px;padding:14px;background:#fff;min-width:0}
+          .mwp-follow-heading{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;overflow-wrap:anywhere}
+          .mwp-follow-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0}
+          .mwp-follow-grid dt{font-size:11px;color:#64748b;margin-bottom:4px}
+          .mwp-follow-grid dd{margin:0;font-size:13px;font-weight:600;overflow-wrap:anywhere}
+          .mwp-follow-wide{grid-column:1/-1}
+          .mwp-follow-actions{display:flex;flex-wrap:wrap;gap:8px;padding-top:12px;border-top:1px solid #e7edf3}
+          .mwp-follow-actions button,.mwp-follow-actions a{min-height:44px;border:1px solid #cbd5e1;border-radius:8px;background:white;color:#1b2c40;font:inherit;font-size:13px;font-weight:600;padding:8px;display:flex;align-items:center;justify-content:center;flex:1 1 auto;box-sizing:border-box}
+        }
+      `}</style>
 
       <div style={{
         display: 'flex',
@@ -302,7 +320,7 @@ export default function PaymentFollowupPanel({
         </button>
       </div>
 
-      <div style={grid}>
+      <div className="mwp-follow-stats" style={grid}>
         {statuses.map(s => (
           <button type="button"
             key={s}
@@ -439,7 +457,8 @@ export default function PaymentFollowupPanel({
       {loading && <p>Loading reminders...</p>}
 
       {!loading && ready && (
-        <div style={{overflowX:'auto'}}>
+        <div>
+          <div className="mwp-follow-desktop" style={{overflowX:'auto'}}>
           <table style={{
             width:'100%',
             borderCollapse:'collapse',
@@ -529,6 +548,33 @@ export default function PaymentFollowupPanel({
               ))}
             </tbody>
           </table>
+          </div>
+          <div className="mwp-follow-mobile">
+            {visible.map(r => (
+              <article className="mwp-follow-card" key={r.key}>
+                <div className="mwp-follow-heading">
+                  <strong>{r.customer?.name || 'Unknown'}</strong>
+                  <b style={{color:colors[r.status]}}>{r.status}</b>
+                </div>
+                <dl className="mwp-follow-grid">
+                  <div className="mwp-follow-wide"><dt>Type</dt><dd>{r.label}</dd></div>
+                  <div><dt>Pending</dt><dd style={{color:'#c2410c'}}>{money(r.pending)}</dd></div>
+                  <div><dt>Due Date</dt><dd>{dateText(r.payment_due_date)}</dd></div>
+                  <div><dt>Follow-up</dt><dd>{dateText(r.payment_followup_date)}</dd></div>
+                  <div className="mwp-follow-wide"><dt>Notes</dt><dd>{r.payment_followup_notes || '—'}</dd></div>
+                </dl>
+                <div className="mwp-follow-actions">
+                  <button type="button" disabled={busy} onClick={() => openForm(r)}>Set Date</button>
+                  {phoneNumber(r.customer?.phone) && (
+                    <>
+                      <a href={'tel:+' + phoneNumber(r.customer.phone)}>Call</a>
+                      <a href={whatsappLink(r)} target="_blank" rel="noopener noreferrer" style={{color:'#15803d'}}>WhatsApp</a>
+                    </>
+                  )}
+                </div>
+              </article>
+            ))}
+          </div>
 
           {!visible.length && (
             <p>कोणतेही बाकी पेमेंट सापडले नाही.</p>
