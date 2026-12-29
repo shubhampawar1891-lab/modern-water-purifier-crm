@@ -4,6 +4,7 @@ import React, {
   useCallback,
   useRef
 } from 'react';
+import { buildStaffReminders, reminderContact } from './staffReminders.js';
 
 
 export function useCRMRole(supabase, session) {
@@ -309,10 +310,10 @@ export default function StaffPanel({
       ] = await Promise.all([
 
         readAll(supabase, 'customers',
-          'id,name,phone,area,address,ro_brand,model,customer_type,customer_status,installation_date,warranty_start_date,warranty_expiry_date,next_service_date,notes'),
+          'id,name,phone,area,address,ro_brand,model,customer_type,customer_status,installation_date,warranty_start_date,warranty_expiry_date,last_service_date,next_service_date,notes'),
 
         readAll(supabase, 'bookings',
-          'id,customer_id,technician_id,work_type,booking_source,booking_date,scheduled_date,service_status,service_charge,paid_amount,pending_amount,notes,amc_contract_id,payment_due_date,payment_followup_date'),
+          'id,customer_id,technician_id,work_type,booking_source,booking_date,scheduled_date,completed_date,service_status,service_charge,paid_amount,pending_amount,notes,amc_contract_id,payment_due_date,payment_followup_date'),
 
         readAll(supabase, 'amc_contracts',
           'id,customer_id,contract_type,start_date,end_date,amount,paid_amount,pending_amount,included_services,payment_status,payment_due_date,payment_followup_date'),
@@ -398,7 +399,7 @@ export default function StaffPanel({
   }
 
 
-  function startBooking(b = null) {
+  function startBooking(b = null, defaults = {}) {
     setError('');
     setMessage('');
 
@@ -416,7 +417,8 @@ export default function StaffPanel({
         scheduled_date: day(b?.scheduled_date) || today(),
         service_status: b?.service_status || 'pending',
         service_charge: b?.service_charge ?? 0,
-        notes: b?.notes || ''
+        notes: b?.notes || '',
+        ...defaults
       }
     });
   }
@@ -624,6 +626,8 @@ export default function StaffPanel({
     day(b.scheduled_date) < today()
   );
 
+  const reminders = buildStaffReminders(customers, bookings, history, today());
+
   const types = Array.from(new Set([
     'New Machine',
     'AMC',
@@ -820,6 +824,37 @@ export default function StaffPanel({
                   </div>
                 </section>
 
+
+                <section style={box} aria-label="Service reminders">
+                  <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:8,flexWrap:'wrap'}}>
+                    <h3 style={{margin:'0 0 10px'}}>Service Reminders / पुढील 15 दिवस</h3>
+                    <span style={{color:'#0369a1',fontWeight:700}}>{reminders.length} बाकी</span>
+                  </div>
+                  <p style={{fontSize:13,color:'#64748b',margin:'0 0 12px'}}>आधी ग्राहकाला फोन किंवा WhatsApp करा. तारीख निश्चित झाल्यावर Booking तयार करा.</p>
+                  {reminders.length === 0 ? <p>सध्या सर्व्हिस रिमाइंडर नाहीत.</p> :
+                    <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,280px),1fr))',gap:12}}>
+                      {reminders.map(r => {
+                        const contact = reminderContact(r.phone, r.name);
+                        return <article key={r.customerId} style={{border:'1px solid #dbe5ee',borderRadius:10,padding:12}}>
+                          <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',gap:8}}>
+                            <strong>{r.name}</strong>
+                            <span style={{fontSize:12,fontWeight:700,color:r.status === 'Overdue'?'#b91c1c':'#166534',background:r.status === 'Overdue'?'#fee2e2':'#dcfce7',padding:'5px 9px',borderRadius:16}}>{r.status}{r.booked?' / Booked':''}</span>
+                          </div>
+                          <p style={{fontSize:13,color:'#475569',margin:'8px 0'}}>{r.area} · {dateText(r.date)}</p>
+                          <div style={{display:'flex',flexWrap:'wrap',gap:8,alignItems:'center'}}>
+                            {contact ? <>
+                              <a style={{...secondary,textDecoration:'none'}} href={contact.tel}>Call</a>
+                              <a style={{...btn,background:'#15803d',textDecoration:'none'}} href={contact.whatsapp} target="_blank" rel="noopener noreferrer">WhatsApp</a>
+                            </> : <small style={{color:'#b91c1c'}}>Invalid Mobile</small>}
+                            {!r.booked && <button type="button" style={btn} disabled={busy} onClick={() => {
+                              changeTab('Bookings');
+                              startBooking(null,{customer_id:r.customerId,scheduled_date:r.date < today() ? today() : r.date});
+                            }}>+ Booking</button>}
+                          </div>
+                        </article>;
+                      })}
+                    </div>}
+                </section>
 
                 <section style={box}>
                   <h3>आजची कामे</h3>
@@ -1392,3 +1427,4 @@ export default function StaffPanel({
     </div>
   );
 }
+

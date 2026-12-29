@@ -12,6 +12,7 @@ import DashboardPanel from './DashboardPanel.jsx';
 import StaffPanel, { useCRMRole } from './StaffPanel.jsx';
 import TechnicianPanel from './TechnicianPanel.jsx';
 import CompletionAudit from './CompletionAudit.jsx';
+import { completeBookingWithReason } from './serviceCompletion.js';
 const supabase=createClient(
   import.meta.env.VITE_SUPABASE_URL,
   import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
@@ -709,27 +710,25 @@ export default function App(){
     return;
   }
 
-  const {
-    data: completionStatus,
-    error: completionError
-  } = await supabase.rpc(
-    'crm_complete_with_reason',
-    {
-      p_booking_id:selected.id,
-      p_reason:reason.trim()
-    }
+  const completion = await completeBookingWithReason(
+    supabase, selected.id, reason
   );
 
-  if(completionError)throw completionError;
-
-  if(completionStatus!=='completed'){
-    throw new Error('Booking completion failed');
+  if (completion.refreshRequired) {
+    setter(prev => prev.map(item => item.id === selected.id
+      ? { ...item, service_status: 'completed' }
+      : item));
+    setNotice('Booking पूर्ण झाली. अद्ययावत माहिती पाहण्यासाठी पेज Refresh करा.');
+  } else {
+    setter(prev => prev.map(item => item.id === completion.booking.id
+      ? completion.booking : item));
+    setNotice('Booking पूर्ण झाली / Booking completed.');
   }
 
-  request=supabase
-    .from(table)
-    .select('*')
-    .eq('id',selected.id);
+  setDialog(null);
+  setSelected(null);
+  setForm({});
+  return;
 
 }else if(editing&&selected){
         request=supabase
@@ -2031,3 +2030,4 @@ function ServiceHistoryPanel({customers}){
     </section>
   );
 }
+
