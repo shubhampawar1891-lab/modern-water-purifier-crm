@@ -18,6 +18,7 @@ import DashboardPanel from './DashboardPanel.jsx';
 import StaffPanel, { useCRMRole } from './StaffPanel.jsx';
 import TechnicianPanel from './TechnicianPanel.jsx';
 import CompletionAudit from './CompletionAudit.jsx';
+import BillPhotoPanel from './BillPhotoPanel.jsx';
 const supabase=createClient(
   import.meta.env.VITE_SUPABASE_URL,
   import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
@@ -418,11 +419,11 @@ function AdminSettingsPanel({supabase,session,onImported,technicians}){
     <section className="panel">
       <h2>Backup & Recovery</h2>
       <p>Business data आणि structure च्या स्वतंत्र प्रती Private Library मध्ये सुरक्षित केल्या आहेत. Daily backup task चे यश त्याच्या स्वतंत्र रनमध्ये तपासा.</p>
-      <p style={{color:'#64748b'}}>Customer CSV/JSON export उपलब्ध आहे. Full database backup download आणि restore अद्याप तयार झालेले नाहीत.</p>
+      <p style={{color:'#64748b'}}>Customer CSV/JSON export उपलब्ध आहे. Full database backup download आणि restore अद्याप तयार झालेले नाहीत. बिलांचे फोटो स्वतंत्र Private Storage मध्ये आहेत; त्यांचा स्वतंत्र backup अजून जोडलेला नाही.</p>
     </section>
     <section className="panel">
       <h2>App Information</h2>
-      <p>Modern Water Purifier CRM · v3.3</p>
+      <p>Modern Water Purifier CRM · v3.4</p>
       <p style={{color:'#64748b'}}>PWA / Android installation आणि अंतिम Backup & Recovery तपासणी पुढील अपडेटमध्ये.</p>
     </section>
   </div>;
@@ -1296,7 +1297,7 @@ if (session && !crmAccess.error &&
         </button>
 
         <div className="sideFoot">
-          Modern Water Purifier <span>v3.3</span>
+          Modern Water Purifier <span>v3.4</span>
         </div>
       </aside>
 
@@ -1749,6 +1750,7 @@ if (session && !crmAccess.error &&
           onClose={closeDialog}>
 
           <Details items={detailItems()}/>
+          {dialog.kind==='booking'&&<BillPhotoPanel key={selected.id} supabase={supabase} bookingId={selected.id} canUpload={selected.service_status!=='cancelled'}/>}
 
           <div className="actions">
             <button onClick={closeDialog}>
@@ -1902,6 +1904,7 @@ if (session && !crmAccess.error &&
             {field('notes','कामाची माहिती / Notes',{
               type:'textarea'
             })}
+            {selected&&dialog.mode==='edit'&&<BillPhotoPanel key={selected.id} supabase={supabase} bookingId={selected.id} canUpload={selected.service_status!=='cancelled'}/>}
           </>}
 
           {dialog.kind==='technician'&&<>
@@ -2262,6 +2265,7 @@ function ServiceHistoryPanel({customers}){
             ['Next Service',formatDate(selected.next_service_date)],
             ['Notes',selected.notes]
           ].map(([a,b])=>[a,b||'—'])}/>
+          {selected.booking_id&&<BillPhotoPanel key={selected.booking_id} supabase={supabase} bookingId={selected.booking_id}/>}
 
           <div className="actions">
             <button onClick={close}>Close</button>
