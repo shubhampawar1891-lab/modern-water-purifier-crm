@@ -425,7 +425,7 @@ function AdminSettingsPanel({supabase,session,onImported,technicians}){
     <PhotoBackupPanel supabase={supabase}/>
     <section className="panel">
       <h2>App Information</h2>
-      <p>Modern Water Purifier CRM · v3.5</p>
+      <p>Modern Water Purifier CRM · v3.6</p>
       <p style={{color:'#64748b'}}>Android / iPhone PWA installation उपलब्ध आहे. इंटरनेट आवश्यक आहे. पूर्ण database restore आणि automatic photo backup अजून बाकी आहेत.</p>
     </section>
   </div>;
@@ -1306,7 +1306,7 @@ if (session && !crmAccess.error &&
         </button>
 
         <div className="sideFoot">
-          Modern Water Purifier <span>v3.5</span>
+          Modern Water Purifier <span>v3.6</span>
         </div>
       </aside>
 
@@ -1734,7 +1734,7 @@ if (session && !crmAccess.error &&
           {page==='Service History'&&<ServiceHistoryPanel customers={customers}/>}
 {page==='AMC & Warranty'&&<AMCPanel supabase={supabase}/>}
 {page==='Payments'&&<PaymentsPanel supabase={supabase} allowBilling={crmAccess.role==='owner'}/>}
-{page==='Billing'&&crmAccess.role==='owner'&&<BillingPanel supabase={supabase} customers={customers}/>}
+{page==='Billing'&&crmAccess.role==='owner'&&<BillingPanel supabase={supabase} customers={customers} bookings={bookings}/>}
 {page==='Stock'&&crmAccess.role==='owner'&&<StockPanel supabase={supabase} technicians={technicians}/>}
 {page==='Stock'&&crmAccess.role!=='owner'&&<section className="panel"><p>Access denied.</p></section>}
 {page==='Billing'&&crmAccess.role!=='owner'&&<section className="panel"><p>प्रवेश नाही / Access denied.</p></section>}

@@ -1,5 +1,7 @@
 import React,{useState,useEffect,useRef,useCallback} from 'react';
 
+import BookingMaterialPanel from './BookingMaterialPanel.jsx';
+
 const BUCKET='crm-service-bill-photos';
 const style={border:'1px solid #d5e1e8',borderRadius:12,padding:14,margin:'14px 0',background:'#f7fafc',overflowWrap:'anywhere'};
 const action={minHeight:44,border:'1px solid #bccdd8',background:'#fff',color:'#16445a',borderRadius:8,padding:'8px 12px',fontWeight:600,cursor:'pointer'};
@@ -88,5 +90,6 @@ export default function BillPhotoPanel({supabase,bookingId,canUpload=true,onClos
   <button type="button" style={action} disabled={busy||loading} onClick={()=>{setError('');load()}}>Refresh Photos</button>
   {loading?<p>Loading photos...</p>:rows.length===0?<p>अद्याप बिलाचा फोटो नाही.</p>:rows.map((row,i)=><div key={row.name} style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:8,flexWrap:'wrap',borderTop:'1px solid #dce6ea',padding:'10px 0',marginTop:8}}><span>Bill Copy {rows.length-i} {row.created_at?' · '+new Date(row.created_at).toLocaleDateString('en-IN',{timeZone:'Asia/Kolkata'}):''}</span><button type="button" style={action} disabled={busy} onClick={()=>view(row)}>View Photo</button></div>)}
   {photo&&<div style={{marginTop:12}}><img src={photo.url} alt="Saved handwritten service bill" style={{maxWidth:'100%',height:'auto',border:'1px solid #cbd5e1',borderRadius:8,display:'block'}}/><a href={photo.url} download={photo.name} style={{display:'inline-block',padding:'10px 0',color:'#08718b',fontWeight:600}}>Download Photo</a></div>}
+  <BookingMaterialPanel key={id} supabase={supabase} bookingId={id}/>
  </section>
 }
