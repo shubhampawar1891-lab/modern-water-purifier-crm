@@ -9,6 +9,7 @@ import {
 import AMCPanel from './AMCPanel.jsx';
 import ServiceRulesPanel,{fetchRules,addMonths} from './ServiceRules.jsx';
 import ReminderSettingsPanel from './ReminderSettings.jsx';
+import CustomerDataIO from './CustomerDataIO.jsx';
 import PaymentsPanel from './PaymentsPanel.jsx';
 import DashboardPanel from './DashboardPanel.jsx';
 import StaffPanel, { useCRMRole } from './StaffPanel.jsx';
@@ -329,7 +330,7 @@ function Details({items}){
 
 
 const businessSettingsFields='business_name,business_phone,whatsapp_phone,business_address,business_email';
-function AdminSettingsPanel({supabase,session}){
+function AdminSettingsPanel({supabase,session,onImported}){
   const [profile,setProfile]=useState(null);
   const [baseline,setBaseline]=useState(null);
   const [loading,setLoading]=useState(true);
@@ -401,6 +402,7 @@ function AdminSettingsPanel({supabase,session}){
     </section>
     <ServiceRulesPanel supabase={supabase}/>
     <ReminderSettingsPanel supabase={supabase}/>
+    <CustomerDataIO supabase={supabase} onImported={onImported}/>
     <section className="panel">
       <h2>Security / सुरक्षा</h2>
       <p style={{color:'#15803d',fontWeight:600}}>Owner / Admin access</p>
@@ -410,12 +412,12 @@ function AdminSettingsPanel({supabase,session}){
     <section className="panel">
       <h2>Backup & Recovery</h2>
       <p>Business data आणि structure च्या स्वतंत्र प्रती Private Library मध्ये सुरक्षित केल्या आहेत. Daily backup task चे यश त्याच्या स्वतंत्र रनमध्ये तपासा.</p>
-      <p style={{color:'#64748b'}}>Full database restore आणि app मधून backup download सुविधा अद्याप तयार झालेली नाही.</p>
+      <p style={{color:'#64748b'}}>Customer CSV/JSON export उपलब्ध आहे. Full database backup download आणि restore अद्याप तयार झालेले नाहीत.</p>
     </section>
     <section className="panel">
       <h2>App Information</h2>
-      <p>Modern Water Purifier CRM · v2.7</p>
-      <p style={{color:'#64748b'}}>Import/Export, User Management आणि PWA यापुढील अपडेटमध्ये जोडले जातील.</p>
+      <p>Modern Water Purifier CRM · v2.8</p>
+      <p style={{color:'#64748b'}}>User Management आणि PWA यापुढील अपडेटमध्ये जोडले जातील.</p>
     </section>
   </div>;
 }
@@ -1288,7 +1290,7 @@ if (session && !crmAccess.error &&
         </button>
 
         <div className="sideFoot">
-          Modern Water Purifier <span>v2.7</span>
+          Modern Water Purifier <span>v2.8</span>
         </div>
       </aside>
 
@@ -1716,7 +1718,7 @@ if (session && !crmAccess.error &&
           {page==='Service History'&&<ServiceHistoryPanel customers={customers}/>}
 {page==='AMC & Warranty'&&<AMCPanel supabase={supabase}/>}
 {page==='Payments'&&<PaymentsPanel supabase={supabase}/>}
-{page==='Settings'&&crmAccess.role==='owner'&&<AdminSettingsPanel key={session.user.id} supabase={supabase} session={session}/>}
+{page==='Settings'&&crmAccess.role==='owner'&&<AdminSettingsPanel key={session.user.id} supabase={supabase} session={session} onImported={async()=>setCustomers(await loadRows('customers'))}/>}
 {page==='Settings'&&crmAccess.role!=='owner'&&<section className="panel"><p>प्रवेश नाही / Access denied.</p><button type="button" onClick={()=>goPage('Dashboard')}>Dashboard</button></section>}
 
           <footer>
