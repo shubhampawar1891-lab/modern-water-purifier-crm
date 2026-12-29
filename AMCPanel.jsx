@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {fetchRules,addMonths} from './ServiceRules.jsx';
+import {fetchReminderSettings} from './ReminderSettings.jsx';
 
 const today = () =>
   new Date(Date.now() + 19800000).toISOString().slice(0, 10);
@@ -21,11 +22,11 @@ function annualEnd(date,months) {
   return next?addDays(next,-1):'';
 }
 
-function coverageStatus(start, end) {
+function coverageStatus(start, end, days) {
   if (!end) return 'Unknown';
   if (start && start > today()) return 'Upcoming';
   if (end < today()) return 'Expired';
-  if (end <= addDays(today(), 30)) return 'Expiring Soon';
+  if (end <= addDays(today(), days)) return 'Expiring Soon';
   return 'Active';
 }
 
@@ -60,6 +61,7 @@ const grid = {
 
 export default function AMCPanel({ supabase }) {
   const [customers, setCustomers] = useState([]);
+  const [reminders,setReminders]=useState({amc_days:30,warranty_days:30});
   const [contracts, setContracts] = useState([]);
   const [bookings, setBookings] = useState([]);
   const [tab, setTab] = useState('AMC');
@@ -76,7 +78,7 @@ export default function AMCPanel({ supabase }) {
     setError('');
 
     try {
-      const [c, a, b] = await Promise.all([
+      const [c, a, b, rules] = await Promise.all([
         readAll(() => supabase.from('customers').select(
           'id,name,phone,area,warranty_start_date,warranty_expiry_date'
         )),
@@ -85,12 +87,14 @@ export default function AMCPanel({ supabase }) {
         readAll(() => supabase.from('bookings')
           .select('id,amc_contract_id')
           .eq('service_status', 'completed')
-          .not('amc_contract_id', 'is', null))
+          .not('amc_contract_id', 'is', null)),
+        fetchReminderSettings(supabase)
       ]);
 
       setCustomers(c);
       setContracts(a);
       setBookings(b);
+      setReminders(rules);
     } catch (e) {
       setError(e.message || 'Unable to load records');
     } finally {
@@ -263,7 +267,7 @@ export default function AMCPanel({ supabase }) {
   const amcRows = contracts.map(a => ({
     ...a,
     customer: customerOf(a.customer_id),
-    status: coverageStatus(a.start_date, a.end_date)
+    status: coverageStatus(a.start_date, a.end_date, reminders.amc_days)
   }));
 
   const warrantyRows = customers
@@ -275,7 +279,7 @@ export default function AMCPanel({ supabase }) {
       end_date: c.warranty_expiry_date,
       status: coverageStatus(
         c.warranty_start_date,
-        c.warranty_expiry_date
+        c.warranty_expiry_date, reminders.warranty_days
       )
     }));
 
