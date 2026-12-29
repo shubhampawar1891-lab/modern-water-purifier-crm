@@ -98,6 +98,79 @@ const openStatus = s =>
     String(s || '').toLowerCase()
   );
 
+function buildServiceReminders(customers, bookings, history, now) {
+  const limit = new Date(now + 'T00:00:00Z');
+  limit.setUTCDate(limit.getUTCDate() + 15);
+  const end = limit.toISOString().slice(0, 10);
+
+  const latestHistory = new Map();
+  for (const h of history) {
+    const id = String(h.customer_id);
+    const previous = latestHistory.get(id);
+    if (!previous || day(h.service_date) >= day(previous.service_date)) {
+      latestHistory.set(id, h);
+    }
+  }
+
+  const latestCompleted = new Map();
+  const openDates = new Map();
+  for (const b of bookings) {
+    const id = String(b.customer_id);
+    if (String(b.service_status || '').toLowerCase() === 'completed') {
+      const completed = day(b.completed_date);
+      if (completed > (latestCompleted.get(id) || '')) {
+        latestCompleted.set(id, completed);
+      }
+    } else if (openStatus(b.service_status)) {
+      if (!openDates.has(id)) openDates.set(id, new Set());
+      openDates.get(id).add(day(b.scheduled_date));
+    }
+  }
+
+  return customers.map(c => {
+    const id = String(c.id);
+    const h = latestHistory.get(id);
+    const date = day(c.next_service_date || h?.next_service_date);
+    const last = [
+      day(c.last_service_date),
+      day(h?.service_date),
+      latestCompleted.get(id) || ''
+    ].sort().pop();
+    const dates = openDates.get(id);
+    return {
+      ...c,
+      date,
+      alreadyBooked: Boolean(dates?.has(date)),
+      hasOpenBooking: Boolean(dates?.size),
+      valid: String(c.customer_status || '').trim().toLowerCase() !== 'inactive'
+        && Boolean(date) && date > last && date <= end
+    };
+  }).filter(r => r.valid)
+    .sort((a, b) => a.date.localeCompare(b.date));
+}
+
+function ReminderContact({ customer }) {
+  const match = String(customer.phone || '')
+    .replace(/\D/g, '')
+    .match(/^(?:91|0)?([6-9]\d{9})$/);
+  if (!match) return 'Invalid Mobile';
+
+  const mobile = '91' + match[1];
+  const message = encodeURIComponent(
+    `नमस्कार ${customer.name}, Modern Water Purifier कडून आपल्या RO सर्व्हिसची आठवण देत आहोत. सर्व्हिससाठी कृपया संपर्क साधा. धन्यवाद!`
+  );
+  return (
+    <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+      <a href={`tel:+${mobile}`}>Call</a>
+      <a href={`https://wa.me/${mobile}?text=${message}`}
+        target="_blank" rel="noopener noreferrer"
+        style={{ color: '#15803d', fontWeight: 600 }}>
+        WhatsApp
+      </a>
+    </div>
+  );
+}
+
 const workTypes = [
   'New Machine Installation',
   'Warranty Service',
@@ -309,10 +382,10 @@ export default function StaffPanel({
       ] = await Promise.all([
 
         readAll(supabase, 'customers',
-          'id,name,phone,area,address,ro_brand,model,customer_type,customer_status,installation_date,warranty_start_date,warranty_expiry_date,next_service_date,notes'),
+          'id,name,phone,area,address,ro_brand,model,customer_type,customer_status,installation_date,warranty_start_date,warranty_expiry_date,last_service_date,next_service_date,notes'),
 
         readAll(supabase, 'bookings',
-          'id,customer_id,technician_id,work_type,booking_source,booking_date,scheduled_date,service_status,service_charge,paid_amount,pending_amount,notes,amc_contract_id,payment_due_date,payment_followup_date'),
+          'id,customer_id,technician_id,work_type,booking_source,booking_date,scheduled_date,service_status,completed_date,service_charge,paid_amount,pending_amount,notes,amc_contract_id,payment_due_date,payment_followup_date'),
 
         readAll(supabase, 'amc_contracts',
           'id,customer_id,contract_type,start_date,end_date,amount,paid_amount,pending_amount,included_services,payment_status,payment_due_date,payment_followup_date'),
@@ -624,6 +697,11 @@ export default function StaffPanel({
     day(b.scheduled_date) < today()
   );
 
+  const reminderToday = today();
+  const serviceReminders = tab === 'Dashboard'
+    ? buildServiceReminders(customers, bookings, history, reminderToday)
+    : [];
+
   const types = Array.from(new Set([
     'New Machine',
     'AMC',
@@ -818,6 +896,33 @@ export default function StaffPanel({
                       Receive Payment
                     </button>
                   </div>
+                </section>
+
+
+                <section style={box}>
+                  <h3>Service Reminders - पुढील 15 दिवस ({serviceReminders.length})</h3>
+                  <Table
+                    headers={['Customer','Area','Service Date','Status','Contact']}
+                    rows={serviceReminders.map(r => [
+                      r.name,
+                      r.area || '—',
+                      dateText(r.date),
+                      <span style={{
+                        color: r.date < reminderToday ? '#dc2626' :
+                          r.date === reminderToday ? '#b45309' : '#15803d',
+                        fontWeight: 600
+                      }}>
+                        {r.date < reminderToday ? 'Overdue' :
+                          r.date === reminderToday ? 'Today' : 'Upcoming'}
+                        {r.alreadyBooked ? ' / Booked' :
+                          r.hasOpenBooking ? ' / Open booking (other date)' : ''}
+                      </span>,
+                      <ReminderContact customer={r}/>
+                    ])}
+                  />
+                  <p style={{ fontSize: 12, color: '#475569' }}>
+                    WhatsApp मेसेज तपासून स्वतः Send करा.
+                  </p>
                 </section>
 
 
