@@ -112,12 +112,14 @@ function DataTable({ headers, children }) {
   );
 }
 
-export default function PaymentsPanel({ supabase }) {
+export default function PaymentsPanel({ supabase, allowBilling = false }) {
   const [customers, setCustomers] = useState([]);
   const [bookings, setBookings] = useState([]);
   const [contracts, setContracts] = useState([]);
   const [payments, setPayments] = useState([]);
   const [expenses, setExpenses] = useState([]);
+  const [bills,setBills]=useState([]);
+  const [billPayments,setBillPayments]=useState([]);
 
   const [tab, setTab] = useState('Due');
   const [period, setPeriod] = useState('This Month');
@@ -138,7 +140,7 @@ export default function PaymentsPanel({ supabase }) {
     setError('');
 
     try {
-      const [c, b, a, p, e] = await Promise.all([
+      const [c, b, a, p, e, bills, billPayments] = await Promise.all([
         readAll(() => supabase
           .from('customers')
           .select('id,name,phone')),
@@ -158,7 +160,9 @@ export default function PaymentsPanel({ supabase }) {
 
         readAll(() => supabase.from('payments').select('*')),
 
-        readAll(() => supabase.from('expenses').select('*'))
+        readAll(() => supabase.from('expenses').select('*')),
+        allowBilling ? readAll(()=>supabase.from('crm_billing_documents').select('id,doc_type,doc_number,document_date,customer_name,customer_phone,total').eq('doc_type','bill')) : Promise.resolve([]),
+        allowBilling ? readAll(()=>supabase.from('crm_bill_payments').select('*')) : Promise.resolve([])
       ]);
 
       setCustomers(c);
@@ -166,6 +170,7 @@ export default function PaymentsPanel({ supabase }) {
       setContracts(a);
       setPayments(p);
       setExpenses(e);
+      setBills(bills);setBillPayments(billPayments);
       setReady(true);
 
     } catch (e) {
@@ -173,7 +178,7 @@ export default function PaymentsPanel({ supabase }) {
     } finally {
       setLoading(false);
     }
-  }, [supabase]);
+  }, [supabase,allowBilling]);
 
   useEffect(() => {
     load();
@@ -192,7 +197,10 @@ export default function PaymentsPanel({ supabase }) {
     String(c.id) === String(id)
   );
 
+  const billPaid=new Map();
+  for(const p of billPayments)billPaid.set(p.billing_document_id,(billPaid.get(p.billing_document_id)||0)+Math.round(Number(p.amount)*100));
   const accounts = [
+    ...(allowBilling?bills.map(d=>({key:'I-'+d.id,id:d.id,kind:'Bill',label:'Bill '+d.doc_number,customer:{name:d.customer_name,phone:d.customer_phone},amount:Number(d.total),paid:(billPaid.get(d.id)||0)/100,cancelled:false,date:d.document_date})):[]),
     ...bookings.map(b => ({
       key: 'B-' + b.id,
       id: b.id,
@@ -251,7 +259,7 @@ export default function PaymentsPanel({ supabase }) {
     return true;
   }
 
-  const periodPayments = payments.filter(p =>
+  const periodPayments = [...payments,...(allowBilling?billPayments:[])].filter(p =>
     inPeriod(p.payment_date)
   );
 
@@ -266,7 +274,7 @@ export default function PaymentsPanel({ supabase }) {
   ) / 100;
 
   function accountOf(p) {
-    const key = p.booking_id != null
+    const key = p.billing_document_id ? 'I-'+p.billing_document_id : p.booking_id != null
       ? 'B-' + p.booking_id
       : 'A-' + p.amc_contract_id;
 
@@ -278,6 +286,7 @@ export default function PaymentsPanel({ supabase }) {
     setMessage('');
     setForm({
       kind: 'payment',
+      requestId:crypto.randomUUID(),
       target: account?.key || '',
       date: today(),
       amount: account ? String(account.pending) : '',
@@ -352,6 +361,9 @@ export default function PaymentsPanel({ supabase }) {
       };
 
       if (form.kind === 'payment') {
+        if(selected.kind==='Bill'){
+          const {error}=await supabase.rpc('crm_receive_bill_payment',{p_request_id:form.requestId,p_billing_document_id:selected.id,p_amount:amount,p_payment_date:form.date,p_payment_method:form.method,p_reference_number:common.reference_number,p_notes:common.notes});if(error)throw error;
+        }else{
         const { error } = await supabase
           .from('payments')
           .insert({
@@ -366,7 +378,7 @@ export default function PaymentsPanel({ supabase }) {
           .single();
 
         if (error) throw error;
-
+        }
         setTab('Payments');
         setMessage('पेमेंट यशस्वीपणे नोंदवले.');
 
@@ -526,7 +538,7 @@ export default function PaymentsPanel({ supabase }) {
 
       <p style={{ color: '#64748b', fontSize: 13 }}>
         जमा व खर्च निवडलेल्या कालावधीचे आहेत.
-        येणे बाकी ही सर्व नोंदींची रक्कम आहे.
+        येणे बाकी ही सर्व नोंदींची रक्कम आहे. {allowBilling&&'बिलांची जमा रक्कम समाविष्ट आहे. एकाच पेमेंटची Bill आणि Booking/AMC मध्ये दुबार नोंद करू नका.'}
       </p>
 
       {message && (
@@ -558,7 +570,7 @@ export default function PaymentsPanel({ supabase }) {
           <div style={grid}>
             {form.kind === 'payment' ? (
               <label>
-                ग्राहक / Booking / AMC
+                ग्राहक / Booking / AMC {allowBilling?' / Bill':''}
                 <select style={field}
                   required disabled={busy}
                   value={form.target}
@@ -570,6 +582,7 @@ export default function PaymentsPanel({ supabase }) {
                     setForm(f => ({
                       ...f,
                       target: e.target.value,
+                      requestId: crypto.randomUUID(),
                       amount: a ? String(a.pending) : ''
                     }));
                   }}>
@@ -602,7 +615,7 @@ export default function PaymentsPanel({ supabase }) {
               Date
               <input style={field}
                 type="date" required
-                min="2000-01-01"
+                min={form.kind==='payment'&&selected?.kind==='Bill'?selected.date:'2000-01-01'}
                 max={today()}
                 disabled={busy}
                 value={form.date}
@@ -780,7 +793,7 @@ export default function PaymentsPanel({ supabase }) {
 
             return (
               <tr key={p.id}>
-                <td style={cell}>#{p.id}</td>
+                <td style={cell}>#{p.billing_document_id?p.id.slice(0,8):p.id}</td>
                 <td style={cell}>
                   {dateText(p.payment_date)}
                 </td>
