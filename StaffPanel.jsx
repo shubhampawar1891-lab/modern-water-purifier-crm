@@ -4,6 +4,7 @@ import React, {
   useCallback,
   useRef
 } from 'react';
+import {fetchRules,addMonths} from './ServiceRules.jsx';
 
 
 export function useCRMRole(supabase, session) {
@@ -235,6 +236,7 @@ function Field({
   change,
   type = 'text',
   required = false,
+  readOnly = false,
   options
 }) {
   return (
@@ -272,6 +274,7 @@ function Field({
           style={inputStyle}
           type={type}
           required={required}
+          readOnly={readOnly}
           step={type === 'number' ? '0.01' : undefined}
           min={type === 'number' ? '0' : undefined}
           value={value ?? ''}
@@ -449,23 +452,35 @@ export default function StaffPanel({
 
 
   const patch = (name, value) => {
-    setForm(old => ({
-      ...old,
-      values: {
-        ...old.values,
-        [name]: value
+    setForm(old => {
+      const values={...old.values,[name]:value};
+      if(old.kind==='customer'&&['installation_date','customer_type'].includes(name)&&old.originalType!=='New Machine'){
+        if(values.customer_type==='New Machine'){
+          values.warranty_start_date=values.installation_date;
+          values.warranty_expiry_date=addMonths(values.installation_date,old.rules.warranty_months);
+        }else if(name==='customer_type'){
+          values.warranty_start_date=old.originalWarrantyStart;
+          values.warranty_expiry_date=old.originalWarrantyEnd;
+        }
       }
-    }));
+      return {...old,values};
+    });
   };
 
 
-  function startCustomer(c = null) {
+  async function startCustomer(c = null) {
     setError('');
     setMessage('');
+    let rules;
+    try{rules=await fetchRules(supabase);}catch(e){setError(e.message||'Service rules unavailable');return;}
 
     setForm({
       kind: 'customer',
       id: c?.id || null,
+      rules,
+      originalType:c?.customer_type||'',
+      originalWarrantyStart:day(c?.warranty_start_date),
+      originalWarrantyEnd:day(c?.warranty_expiry_date),
       requestId: uid(),
 
       values: {
@@ -555,6 +570,7 @@ export default function StaffPanel({
           );
         }
 
+        if(v.customer_type==='New Machine'&&!v.installation_date)throw new Error('Installation Date टाका.');
         const payload = {
           ...v,
           name,
@@ -1343,6 +1359,8 @@ export default function StaffPanel({
                               key={key}
                               label={label}
                               type="date"
+                              required={key==='installation_date'&&form.values.customer_type==='New Machine'}
+                              readOnly={['warranty_start_date','warranty_expiry_date'].includes(key)&&form.values.customer_type==='New Machine'&&form.originalType!=='New Machine'}
                               value={form.values[key]}
                               change={v => patch(key,v)}
                             />
