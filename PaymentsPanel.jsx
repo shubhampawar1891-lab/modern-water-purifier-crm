@@ -77,7 +77,8 @@ async function readAll(makeQuery) {
 
 function DataTable({ headers, children }) {
   return (
-    <div style={{ overflowX: 'auto' }}>
+    <div>
+      <div className="mwp-pay-desktop" style={{ overflowX: 'auto' }}>
       <table style={{
         width: '100%',
         borderCollapse: 'collapse',
@@ -92,6 +93,21 @@ function DataTable({ headers, children }) {
         </thead>
         <tbody>{children}</tbody>
       </table>
+      </div>
+      <div className="mwp-pay-mobile">
+        {React.Children.map(children, row => (
+          <article className="mwp-pay-card">
+            <dl className="mwp-pay-card-grid">
+              {React.Children.map(row.props.children, (td, index) => (
+                <div className={['Customer','Type','Category','Notes','Action'].includes(headers[index]) ? 'mwp-pay-wide' : ''}>
+                  <dt>{headers[index]}</dt>
+                  <dd style={{color:td.props.style?.color}}>{td.props.children}</dd>
+                </div>
+              ))}
+            </dl>
+          </article>
+        ))}
+      </div>
     </div>
   );
 }
@@ -418,6 +434,23 @@ export default function PaymentsPanel({ supabase }) {
 
   return (
     <section className="panel">
+      <style>{`
+        .mwp-pay-mobile{display:none}
+        @media(max-width:700px){
+          .mwp-pay-stats{grid-template-columns:repeat(2,minmax(0,1fr)) !important}
+          .mwp-pay-stats > div{padding:12px !important;min-width:0;overflow-wrap:anywhere}
+          .mwp-pay-stats h2{font-size:18px;margin:5px 0 0}
+          .mwp-pay-stats small{font-size:12px}
+          .mwp-pay-desktop{display:none}
+          .mwp-pay-mobile{display:grid;gap:12px}
+          .mwp-pay-card{border:1px solid #e1e8ef;border-radius:12px;padding:14px;background:#fff;min-width:0}
+          .mwp-pay-card-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0}
+          .mwp-pay-card-grid dt{font-size:11px;color:#64748b;margin-bottom:4px}
+          .mwp-pay-card-grid dd{margin:0;font-weight:600;font-size:13px;overflow-wrap:anywhere}
+          .mwp-pay-wide{grid-column:1/-1}
+          .mwp-pay-card button{min-height:44px;width:100%}
+        }
+      `}</style>
 
       <div style={{
         display: 'flex',
@@ -468,7 +501,7 @@ export default function PaymentsPanel({ supabase }) {
         </button>
       </div>
 
-      <div style={grid}>
+      <div className="mwp-pay-stats" style={grid}>
         {[
           ['एकूण जमा / Income', income, '#15803d'],
           ['एकूण खर्च / Expenses', outgoing, '#b91c1c'],
