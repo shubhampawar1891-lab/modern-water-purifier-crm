@@ -5,6 +5,7 @@ import React, {
   useRef
 } from 'react';
 import {fetchRules,addMonths} from './ServiceRules.jsx';
+import {fetchReminderSettings} from './ReminderSettings.jsx';
 
 
 export function useCRMRole(supabase, session) {
@@ -99,9 +100,9 @@ const openStatus = s =>
     String(s || '').toLowerCase()
   );
 
-function buildServiceReminders(customers, bookings, history, now) {
+function buildServiceReminders(customers, bookings, history, now, days) {
   const limit = new Date(now + 'T00:00:00Z');
-  limit.setUTCDate(limit.getUTCDate() + 15);
+  limit.setUTCDate(limit.getUTCDate() + days);
   const end = limit.toISOString().slice(0, 10);
 
   const latestHistory = new Map();
@@ -396,7 +397,7 @@ export default function StaffPanel({
         bookings,
         amcs,
         history,
-        technicians
+        technicians, reminders
       ] = await Promise.all([
 
         readAll(supabase, 'customers',
@@ -412,8 +413,8 @@ export default function StaffPanel({
           'id,customer_id,service_date,service_type,technician_name,work_done,parts_replaced,next_service_date,notes'),
 
         readAll(supabase, 'crm_staff_technicians',
-          'id,technician_name,phone_number,status')
-
+          'id,technician_name,phone_number,status'),
+        fetchReminderSettings(supabase)
       ]);
 
       setData({
@@ -421,7 +422,7 @@ export default function StaffPanel({
         bookings,
         amcs,
         history,
-        technicians
+        technicians, reminders
       });
 
     } catch (e) {
@@ -692,6 +693,7 @@ export default function StaffPanel({
   const technicians = data?.technicians || [];
   const amcs = data?.amcs || [];
   const history = data?.history || [];
+  const reminderDays = data?.reminders?.service_days ?? 15;
 
   const findCustomer = id =>
     customers.find(c =>
@@ -730,7 +732,7 @@ export default function StaffPanel({
 
   const reminderToday = today();
   const serviceReminders = tab === 'Dashboard'
-    ? buildServiceReminders(customers, bookings, history, reminderToday)
+    ? buildServiceReminders(customers, bookings, history, reminderToday, reminderDays)
     : [];
 
   const types = Array.from(new Set([
@@ -955,7 +957,7 @@ export default function StaffPanel({
 
 
                 <section style={box}>
-                  <h3>Service Reminders - पुढील 15 दिवस ({serviceReminders.length})</h3>
+                  <h3>Service Reminders - पुढील {reminderDays} दिवस ({serviceReminders.length})</h3>
                   <Table
                     headers={['Customer','Area','Service Date','Status','Contact']}
                     rows={serviceReminders.map(r => [
