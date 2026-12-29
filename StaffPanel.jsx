@@ -6,6 +6,7 @@ import React, {
 } from 'react';
 import {fetchRules,addMonths} from './ServiceRules.jsx';
 import {fetchReminderSettings} from './ReminderSettings.jsx';
+import BillPhotoPanel from './BillPhotoPanel.jsx';
 
 
 export function useCRMRole(supabase, session) {
@@ -395,6 +396,8 @@ export default function StaffPanel({
   const [customerId, setCustomerId] = useState('');
 
   const [form, setForm] = useState(null);
+  const [billBooking,setBillBooking]=useState(null);
+  const openBillPhoto=(b)=>{setBillBooking(b);setTimeout(()=>document.getElementById('staff-bill-photo')?.scrollIntoView({behavior:'smooth',block:'start'}),80);};
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
 
@@ -425,7 +428,7 @@ export default function StaffPanel({
           'id,customer_id,contract_type,start_date,end_date,amount,paid_amount,pending_amount,included_services,payment_status,payment_due_date,payment_followup_date'),
 
         readAll(supabase, 'service_history',
-          'id,customer_id,service_date,service_type,technician_name,work_done,parts_replaced,next_service_date,notes'),
+          'id,booking_id,customer_id,service_date,service_type,technician_name,work_done,parts_replaced,next_service_date,notes'),
 
         readAll(supabase, 'crm_staff_technicians',
           'id,technician_name,phone_number,status'),
@@ -460,6 +463,7 @@ export default function StaffPanel({
     if (busyRef.current) return;
 
     setTab(next);
+    setBillBooking(null);
     setQuery('');
     setForm(null);
     setError('');
@@ -1071,6 +1075,7 @@ export default function StaffPanel({
 
             {tab === 'Bookings' && (
               <section style={box}>
+                {billBooking&&<div id="staff-bill-photo"><BillPhotoPanel key={billBooking.id} supabase={supabase} bookingId={billBooking.id} canUpload={billBooking.service_status!=='cancelled'} onClose={()=>setBillBooking(null)}/></div>}
 
                 <button
                   style={btn}
@@ -1096,15 +1101,12 @@ export default function StaffPanel({
                     techName(b.technician_id),
                     b.service_status,
 
-                    openStatus(b.service_status) ? (
-                      <button
-                        style={secondary}
-                        disabled={busy}
-                        onClick={() => startBooking(b)}
-                      >
-                        Edit
-                      </button>
-                    ) : 'Locked'
+                    <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
+                    {openStatus(b.service_status) ? (
+                      <button style={secondary} disabled={busy} onClick={()=>startBooking(b)}>Edit</button>
+                    ) : <span>Locked</span>}
+                    <button type="button" style={secondary} disabled={busy} onClick={()=>openBillPhoto(b)}>Bill Photo / बिल प्रत</button>
+                    </div>
                   ])}
                 />
 
@@ -1114,11 +1116,12 @@ export default function StaffPanel({
 
             {tab === 'History' && (
               <section style={box}>
+                {billBooking&&<div id="staff-bill-photo"><BillPhotoPanel key={billBooking.id} supabase={supabase} bookingId={billBooking.id} canUpload={billBooking.service_status!=='cancelled'} onClose={()=>setBillBooking(null)}/></div>}
 
                 <Table
                   headers={[
                     'Customer','Service Date','Work',
-                    'Technician','Work Done','Next Service'
+                    'Technician','Work Done','Next Service','Bill Photo'
                   ]}
 
                   rows={history.filter(h =>
@@ -1129,7 +1132,8 @@ export default function StaffPanel({
                     h.service_type,
                     h.technician_name,
                     h.work_done,
-                    dateText(h.next_service_date)
+                    dateText(h.next_service_date),
+                    h.booking_id?<button type="button" style={secondary} disabled={busy} onClick={()=>openBillPhoto({id:h.booking_id,service_status:'completed'})}>Bill Photo / बिल प्रत</button>:'—'
                   ])}
                 />
 
@@ -1460,6 +1464,7 @@ export default function StaffPanel({
                             value={form.values.service_charge}
                             change={v => patch('service_charge',v)}
                           />
+                          {form.id&&<div style={{gridColumn:'1/-1'}}><BillPhotoPanel key={form.id} supabase={supabase} bookingId={form.id}/></div>}
 
                         </>
                       )}
