@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import {fetchReminderSettings} from './ReminderSettings.jsx';
 
 const today = () =>
   new Date(Date.now() + 19800000)
@@ -139,7 +140,7 @@ export default function DashboardPanel({ supabase }) {
         technicians,
         payments,
         expenses,
-        history
+        history, reminders
       ] = await Promise.all([
         readAll(supabase, 'customers',
           'id,name,phone,area,warranty_expiry_date,next_service_date'),
@@ -160,12 +161,13 @@ export default function DashboardPanel({ supabase }) {
           'id,amount,expense_date'),
 
         readAll(supabase, 'service_history',
-          'id,customer_id,service_date,next_service_date')
+          'id,customer_id,service_date,next_service_date'),
+        fetchReminderSettings(supabase)
       ]);
 
       setData({
         customers, bookings, amcs, technicians,
-        payments, expenses, history
+        payments, expenses, history, reminders
       });
 
     } catch (e) {
@@ -199,14 +201,15 @@ export default function DashboardPanel({ supabase }) {
 
   const {
     customers, bookings, amcs, technicians,
-    payments, expenses, history
+    payments, expenses, history, reminders
   } = data;
 
   const now = today();
   const tomorrow = addDays(now, 1);
-  const next3 = addDays(now, 3);
+  const nextPayment = addDays(now, reminders.payment_days);
   const next7 = addDays(now, 7);
-  const next30 = addDays(now, 30);
+  const nextAMC = addDays(now, reminders.amc_days);
+  const nextWarranty = addDays(now, reminders.warranty_days);
   const month = now.slice(0, 7);
 
   const customerMap = new Map(
@@ -267,14 +270,14 @@ export default function DashboardPanel({ supabase }) {
   );
 
   const expiringAmcs = activeAmcs.filter(a =>
-    day(a.end_date) <= next30
+    day(a.end_date) <= nextAMC
   ).sort((a, b) =>
     day(a.end_date).localeCompare(day(b.end_date))
   );
 
   const expiringWarranty = customers.filter(c =>
     day(c.warranty_expiry_date) >= now &&
-    day(c.warranty_expiry_date) <= next30
+    day(c.warranty_expiry_date) <= nextWarranty
   ).sort((a, b) =>
     day(a.warranty_expiry_date).localeCompare(
       day(b.warranty_expiry_date)
@@ -329,7 +332,7 @@ export default function DashboardPanel({ supabase }) {
       !reminder ? 'Date Not Set' :
       reminder < now ? 'Overdue' :
       reminder === now ? 'Due Today' :
-      reminder <= next3 ? 'Upcoming' :
+      reminder <= nextPayment ? 'Upcoming' :
       'Scheduled';
 
     return { ...r, reminder, state };
@@ -400,7 +403,7 @@ export default function DashboardPanel({ supabase }) {
       valid: d && d > lastService
     };
   }).filter(r =>
-    r.valid && r.date <= addDays(now, 15)
+    r.valid && r.date <= addDays(now, reminders.service_days)
   ).sort((a, b) => a.date.localeCompare(b.date));
 
   const techWork = new Map();
@@ -470,9 +473,9 @@ export default function DashboardPanel({ supabase }) {
 
       <div style={grid}>
         <Card label="Active AMC" value={activeAmcs.length}/>
-        <Card label="AMC Expiring - 30 Days"
+        <Card label={`AMC Expiring - ${reminders.amc_days} Days`}
           value={expiringAmcs.length} color="#b45309"/>
-        <Card label="Warranty Expiring - 30 Days"
+        <Card label={`Warranty Expiring - ${reminders.warranty_days} Days`}
           value={expiringWarranty.length} color="#b45309"/>
       </div>
 
@@ -538,7 +541,7 @@ export default function DashboardPanel({ supabase }) {
       />
 
       <Table
-  title="Service Reminders - पुढील 15 दिवस"
+  title={`Service Reminders - पुढील ${reminders.service_days} दिवस`}
   headers={['Customer','Area','Service Date','Status','Contact']}
   rows={serviceReminders.map(r => {
     const match = String(r.phone || '')
@@ -583,25 +586,25 @@ export default function DashboardPanel({ supabase }) {
   empty="सध्या सर्व्हिस रिमाइंडर नाहीत."
 />
       <Table
-        title="AMC Expiry - पुढील 30 दिवस"
+        title={`AMC Expiry - पुढील ${reminders.amc_days} दिवस`}
         headers={['Customer','Expiry Date','AMC Amount']}
         rows={expiringAmcs.map(a => [
           customerName(a.customer_id),
           dateText(a.end_date),
           money(a.amount)
         ])}
-        empty="पुढील 30 दिवसांत AMC संपत नाही."
+        empty={`पुढील ${reminders.amc_days} दिवसांत AMC संपत नाही.`}
       />
 
       <Table
-        title="Warranty Expiry - पुढील 30 दिवस"
+        title={`Warranty Expiry - पुढील ${reminders.warranty_days} दिवस`}
         headers={['Customer','Area','Expiry Date']}
         rows={expiringWarranty.map(c => [
           c.name,
           c.area || '—',
           dateText(c.warranty_expiry_date)
         ])}
-        empty="पुढील 30 दिवसांत Warranty संपत नाही."
+        empty={`पुढील ${reminders.warranty_days} दिवसांत Warranty संपत नाही.`}
       />
 
       <Table
