@@ -285,8 +285,8 @@ function Field({
 
 function Table({ headers, rows }) {
   return (
-    <div style={{ overflowX: 'auto' }}>
-
+    <div className="mwp-staff-table-wrap">
+      <div className="mwp-staff-desktop" style={{ overflowX: 'auto' }}>
       <table style={{
         width: '100%',
         borderCollapse: 'collapse',
@@ -312,6 +312,21 @@ function Table({ headers, rows }) {
           ))}
         </tbody>
       </table>
+      </div>
+      <div className="mwp-staff-cards">
+        {rows.map((r,i)=>(
+          <article key={i} className="mwp-staff-card">
+            <dl className="mwp-staff-card-grid">
+              {headers.map((h,j)=>(
+                <div key={j} className={j===0||['Action','Contact','Work Done'].includes(h)?'mwp-staff-wide':''}>
+                  <dt>{h}</dt>
+                  <dd>{r[j]??'—'}</dd>
+                </div>
+              ))}
+            </dl>
+          </article>
+        ))}
+      </div>
 
       {!rows.length && (
         <p>कोणतीही नोंद सापडली नाही.</p>
@@ -727,12 +742,36 @@ export default function StaffPanel({
 
 
   return (
-    <div style={{
+    <div className="mwp-staff-root" style={{
       minHeight: '100vh',
       background: '#edf4fa',
       color: '#0f172a',
       fontFamily: 'Arial, sans-serif'
     }}>
+
+      <style>{`
+        .mwp-staff-cards{display:none}
+        @media(max-width:700px){
+          .mwp-staff-desktop{display:none}
+          .mwp-staff-cards{display:grid;gap:12px;margin-top:12px}
+          .mwp-staff-card{border:1px solid #dbe5ee;border-radius:12px;padding:14px;min-width:0;background:#fff}
+          .mwp-staff-card-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0}
+          .mwp-staff-card-grid>div{min-width:0;overflow-wrap:anywhere}
+          .mwp-staff-wide{grid-column:1/-1}
+          .mwp-staff-card-grid dt{font-size:11px;color:#64748b;margin-bottom:5px}
+          .mwp-staff-card-grid dd{font-size:14px;font-weight:600;margin:0}
+          .mwp-staff-card-grid dd button{width:100%;min-height:44px}
+          .mwp-staff-card-grid dd a{display:inline-flex;align-items:center;min-height:44px;padding:4px 8px}
+          .mwp-staff-stats{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important}
+          .mwp-staff-stats>div{padding:12px!important;margin-bottom:0!important;min-width:0;overflow-wrap:anywhere}
+          .mwp-staff-stats h2{margin:8px 0 0}
+          .mwp-staff-quick{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}
+          .mwp-staff-quick button{min-height:44px}
+          .mwp-staff-quick button:last-child{grid-column:1/-1}
+          .mwp-staff-root input,.mwp-staff-root select,.mwp-staff-root textarea{min-width:0;max-width:100%;box-sizing:border-box;font-size:16px}
+          .mwp-staff-root label{min-width:0}
+        }
+      `}</style>
 
       <header style={{
         background: '#075985',
@@ -851,7 +890,7 @@ export default function StaffPanel({
             {tab === 'Dashboard' && (
               <>
 
-                <div style={grid}>
+                <div className="mwp-staff-stats" style={grid}>
                   {[
                     ['एकूण ग्राहक', customers.length],
                     ['आजची बाकी कामे', todayJobs.length],
@@ -874,7 +913,7 @@ export default function StaffPanel({
                 <section style={box}>
                   <h3>Quick Actions</h3>
 
-                  <div style={grid}>
+                  <div className="mwp-staff-quick" style={grid}>
                     <button style={btn}
                       onClick={() => {
                         changeTab('Customers');
