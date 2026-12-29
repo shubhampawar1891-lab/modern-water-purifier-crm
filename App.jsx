@@ -7,6 +7,7 @@ import {
   LogOut,Eye,Pencil,Trash2,Settings
 } from 'lucide-react';
 import AMCPanel from './AMCPanel.jsx';
+import ServiceRulesPanel,{fetchRules,addMonths} from './ServiceRules.jsx';
 import PaymentsPanel from './PaymentsPanel.jsx';
 import DashboardPanel from './DashboardPanel.jsx';
 import StaffPanel, { useCRMRole } from './StaffPanel.jsx';
@@ -139,13 +140,6 @@ function formatDate(value){
     :value;
 }
 
-function addYear(date){
-  if(!date||!validDate(date))return '';
-  const [y,m,d]=date.split('-').map(Number);
-  const last=new Date(Date.UTC(y+1,m,0)).getUTCDate();
-
-  return `${y+1}-${String(m).padStart(2,'0')}-${String(Math.min(d,last)).padStart(2,'0')}`;
-}
 
 function money(value){
   return '₹'+Number(value||0).toLocaleString('en-IN',{
@@ -404,6 +398,7 @@ function AdminSettingsPanel({supabase,session}){
         <p style={{color:'#64748b',fontSize:13}}>व्यवसायाची माहिती डेटाबेसमध्ये साठवली जाते. इतर स्क्रीनवरील ब्रँडिंग व बिलांशी जोडणी पुढील अपडेटमध्ये होईल.</p>
       </form>}
     </section>
+    <ServiceRulesPanel supabase={supabase}/>
     <section className="panel">
       <h2>Security / सुरक्षा</h2>
       <p style={{color:'#15803d',fontWeight:600}}>Owner / Admin access</p>
@@ -417,8 +412,8 @@ function AdminSettingsPanel({supabase,session}){
     </section>
     <section className="panel">
       <h2>App Information</h2>
-      <p>Modern Water Purifier CRM · v2.5</p>
-      <p style={{color:'#64748b'}}>AMC नियम, Reminder Settings, Import/Export, User Management आणि PWA यापुढील अपडेटमध्ये जोडले जातील.</p>
+      <p>Modern Water Purifier CRM · v2.6</p>
+      <p style={{color:'#64748b'}}>Reminder Settings, Import/Export, User Management आणि PWA यापुढील अपडेटमध्ये जोडले जातील.</p>
     </section>
   </div>;
 }
@@ -426,6 +421,7 @@ function AdminSettingsPanel({supabase,session}){
 export default function App(){
 
   const [page,setPage]=useState('Dashboard');
+  const [customerRules,setCustomerRules]=useState(null);
   const [mobile,setMobile]=useState(false);
 
   const [customers,setCustomers]=useState([]);
@@ -583,7 +579,11 @@ export default function App(){
     setForm({});
   }
 
-  function openForm(kind,row=null){
+  async function openForm(kind,row=null){
+    if(kind==='customer'){
+      try{setCustomerRules(await fetchRules(supabase));}
+      catch(e){alert('Service Rules लोड झाले नाहीत. पुन्हा प्रयत्न करा. '+e.message);return;}
+    }
     const base=kind==='customer'?customerForm:
       kind==='booking'?newBooking():technicianForm;
 
@@ -619,8 +619,13 @@ export default function App(){
           ['customer_type','installation_date'].includes(name)
           &&next.customer_type==='New Machine'
         ){
-          next.warranty_start_date=next.installation_date;
-          next.warranty_expiry_date=addYear(next.installation_date);
+          if(dialog.mode==='edit'&&selected?.customer_type==='New Machine'){
+            next.warranty_start_date=selected.warranty_start_date||'';
+            next.warranty_expiry_date=selected.warranty_expiry_date||'';
+          }else{
+            next.warranty_start_date=next.installation_date;
+            next.warranty_expiry_date=addMonths(next.installation_date,customerRules?.warranty_months);
+          }
         }
 
         if(name==='customer_type'
@@ -663,8 +668,11 @@ export default function App(){
           return;
         }
 
-        payload.warranty_start_date=payload.installation_date;
-        payload.warranty_expiry_date=addYear(payload.installation_date);
+        if(!editing||selected?.customer_type!=='New Machine'){
+          if(!customerRules){alert('Service Rules लोड झाले नाहीत.');return;}
+          payload.warranty_start_date=payload.installation_date;
+          payload.warranty_expiry_date=addMonths(payload.installation_date,customerRules.warranty_months);
+        }
       }
 
       if(payload.last_service_date
@@ -1278,7 +1286,7 @@ if (session && !crmAccess.error &&
         </button>
 
         <div className="sideFoot">
-          Modern Water Purifier <span>v2.5</span>
+          Modern Water Purifier <span>v2.6</span>
         </div>
       </aside>
 
