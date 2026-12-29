@@ -4,7 +4,7 @@ import {
   LayoutDashboard,Users,CalendarDays,Wrench,
   ShieldCheck,Wallet,UserCog,Menu,Search,Plus,
   Droplets,ArrowUpRight,Clock3,CheckCircle2,X,
-  LogOut,Eye,Pencil,Trash2
+  LogOut,Eye,Pencil,Trash2,Settings
 } from 'lucide-react';
 import AMCPanel from './AMCPanel.jsx';
 import PaymentsPanel from './PaymentsPanel.jsx';
@@ -24,7 +24,8 @@ const nav=[
   ['Service History','सेवा इतिहास',Wrench],
   ['AMC & Warranty','AMC आणि Warranty',ShieldCheck],
   ['Payments','पेमेंट',Wallet],
-  ['Technicians','Technicians',UserCog]
+  ['Technicians','Technicians',UserCog],
+  ['Settings','सेटिंग्ज',Settings]
 ];
 
 
@@ -329,6 +330,97 @@ function Details({items}){
       ))}
     </div>
   );
+}
+
+
+const businessSettingsFields='business_name,business_phone,whatsapp_phone,business_address,business_email';
+function AdminSettingsPanel({supabase,session}){
+  const [profile,setProfile]=useState(null);
+  const [baseline,setBaseline]=useState(null);
+  const [loading,setLoading]=useState(true);
+  const [saving,setSaving]=useState(false);
+  const [message,setMessage]=useState('');
+  const [error,setError]=useState('');
+  const [reload,setReload]=useState(0);
+  useEffect(()=>{
+    let active=true;
+    setLoading(true);setError('');setMessage('');
+    supabase.from('crm_business_settings').select(businessSettingsFields).eq('id',1).single()
+      .then(({data,error})=>{
+        if(!active)return;
+        if(error){setError(error.message);setProfile(null);setBaseline(null);}
+        else{setProfile(data);setBaseline(data);}
+        setLoading(false);
+      }).catch(e=>{if(active){setError(e.message||'Unable to load settings');setLoading(false);}});
+    return ()=>{active=false;};
+  },[supabase,reload]);
+  const fields=[
+    ['business_name','व्यवसायाचे नाव / Business Name','text',120,true],
+    ['business_phone','मोबाईल / Business Phone','tel',16,false],
+    ['whatsapp_phone','WhatsApp Number','tel',16,false],
+    ['business_email','Email (Optional)','email',254,false]
+  ];
+  const dirty=profile&&baseline&&Object.keys(profile).some(k=>profile[k]!==baseline[k]);
+  function change(key,value){setProfile(p=>({...p,[key]:value}));setMessage('');setError('');}
+  async function save(e){
+    e.preventDefault();
+    if(!profile||saving)return;
+    setSaving(true);setError('');setMessage('');
+    try{
+      const clean=Object.fromEntries(Object.entries(profile).map(([k,v])=>[k,String(v??'').trim()]));
+      if(!clean.business_name)throw new Error('व्यवसायाचे नाव आवश्यक आहे.');
+      for(const k of ['business_phone','whatsapp_phone']){
+        if(clean[k]&&!/^\+?[0-9]{10,15}$/.test(clean[k]))throw new Error('मोबाईल नंबर 10 ते 15 अंकांचा असावा.');
+      }
+      const {data,error}=await supabase.from('crm_business_settings').update(clean).eq('id',1).select(businessSettingsFields).single();
+      if(error)throw error;
+      setProfile(data);setBaseline(data);setMessage('Settings सेव्ह झाल्या / Saved successfully.');
+    }catch(e){setError(e.message||'Settings could not be saved');}
+    finally{setSaving(false);}
+  }
+  return <div style={{display:'grid',gap:16}}>
+    <section className="panel">
+      <div className="panelHead" style={{display:'flex',flexWrap:'wrap',gap:12,justifyContent:'space-between',alignItems:'center'}}>
+        <h2 style={{margin:0}}>व्यवसायाची माहिती / Business Profile</h2>
+        <button type="button" disabled={saving||loading} onClick={()=>{if(!dirty||window.confirm('Unsaved changes discard करायचे?'))setReload(x=>x+1);}}>Refresh</button>
+      </div>
+      {loading&&<p role="status">Settings लोड होत आहेत...</p>}
+      {error&&<p role="alert" style={{color:'#b91c1c',overflowWrap:'anywhere'}}>{error}</p>}
+      {profile&&!loading&&<form onSubmit={save}>
+        <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,245px),1fr))',gap:16}}>
+          {fields.map(([key,label,type,max,required])=><label key={key} style={{display:'grid',gap:6,minWidth:0,fontWeight:600}}>
+            {label}
+            <input style={{width:'100%',minWidth:0,padding:12,border:'1px solid #cbd5e1',borderRadius:8,fontSize:16,background:'#fff',color:'#111827'}} type={type} maxLength={max} required={required} value={profile[key]||''} disabled={saving} onChange={e=>change(key,e.target.value)}/>
+          </label>)}
+          <label style={{display:'grid',gap:6,gridColumn:'1 / -1',fontWeight:600}}>पत्ता / Business Address
+            <textarea style={{width:'100%',minWidth:0,padding:12,border:'1px solid #cbd5e1',borderRadius:8,fontSize:16,background:'#fff',color:'#111827'}} rows={3} maxLength={500} disabled={saving} value={profile.business_address||''} onChange={e=>change('business_address',e.target.value)}/>
+          </label>
+        </div>
+        <div style={{marginTop:16,display:'flex',gap:10,flexWrap:'wrap',justifyContent:'flex-end'}}>
+          <button type="button" disabled={saving||!dirty} onClick={()=>{setProfile(baseline);setError('');setMessage('');}}>Cancel</button>
+          <button type="submit" className="primary" disabled={saving||!dirty}>{saving?'Saving...':'Save Settings / सेव्ह करा'}</button>
+        </div>
+        {message&&<p role="status" style={{color:'#15803d',fontWeight:600}}>{message}</p>}
+        <p style={{color:'#64748b',fontSize:13}}>व्यवसायाची माहिती डेटाबेसमध्ये साठवली जाते. इतर स्क्रीनवरील ब्रँडिंग व बिलांशी जोडणी पुढील अपडेटमध्ये होईल.</p>
+      </form>}
+    </section>
+    <section className="panel">
+      <h2>Security / सुरक्षा</h2>
+      <p style={{color:'#15803d',fontWeight:600}}>Owner / Admin access</p>
+      <p>फक्त Owner या Settings पाहू आणि बदलू शकतो. Staff, Manager आणि Technician यांना प्रवेश नाही.</p>
+      <p style={{overflowWrap:'anywhere'}}>Account: {session?.user?.email||'—'}</p>
+    </section>
+    <section className="panel">
+      <h2>Backup & Recovery</h2>
+      <p>Business data आणि structure च्या स्वतंत्र प्रती Private Library मध्ये सुरक्षित केल्या आहेत. Daily backup task चे यश त्याच्या स्वतंत्र रनमध्ये तपासा.</p>
+      <p style={{color:'#64748b'}}>Full database restore आणि app मधून backup download सुविधा अद्याप तयार झालेली नाही.</p>
+    </section>
+    <section className="panel">
+      <h2>App Information</h2>
+      <p>Modern Water Purifier CRM · v2.5</p>
+      <p style={{color:'#64748b'}}>AMC नियम, Reminder Settings, Import/Export, User Management आणि PWA यापुढील अपडेटमध्ये जोडले जातील.</p>
+    </section>
+  </div>;
 }
 
 export default function App(){
@@ -1168,7 +1260,7 @@ if (session && !crmAccess.error &&
 
         <div className="sideLabel">MAIN MENU</div>
 
-        {nav.map(([en,mr,I])=>(
+        {nav.filter(([en])=>en!=='Settings'||crmAccess.role==='owner').map(([en,mr,I])=>(
           <button key={en}
             className={'navItem '+(page===en?'active':'')}
             onClick={()=>goPage(en)}>
@@ -1186,7 +1278,7 @@ if (session && !crmAccess.error &&
         </button>
 
         <div className="sideFoot">
-          Modern Water Purifier <span>v1.3</span>
+          Modern Water Purifier <span>v2.5</span>
         </div>
       </aside>
 
@@ -1215,7 +1307,7 @@ if (session && !crmAccess.error &&
               <p>तुमच्या RO Service Business चा संपूर्ण आढावा.</p>
             </div>
 
-            <button className="primary"
+            {page!=='Settings'&&<button className="primary"
               disabled={dataLoading||busy}
               onClick={()=>openForm(
                 page==='Bookings'?'booking':
@@ -1225,7 +1317,7 @@ if (session && !crmAccess.error &&
               {page==='Bookings'?'New Booking':
                 page==='Technicians'?'Add Technician':
                 'नवीन ग्राहक / New Customer'}
-            </button>
+            </button>}
           </div>
 
           <div className="notice">ⓘ {notice}</div>
@@ -1614,6 +1706,8 @@ if (session && !crmAccess.error &&
           {page==='Service History'&&<ServiceHistoryPanel customers={customers}/>}
 {page==='AMC & Warranty'&&<AMCPanel supabase={supabase}/>}
 {page==='Payments'&&<PaymentsPanel supabase={supabase}/>}
+{page==='Settings'&&crmAccess.role==='owner'&&<AdminSettingsPanel key={session.user.id} supabase={supabase} session={session}/>}
+{page==='Settings'&&crmAccess.role!=='owner'&&<section className="panel"><p>प्रवेश नाही / Access denied.</p><button type="button" onClick={()=>goPage('Dashboard')}>Dashboard</button></section>}
 
           <footer>
             © 2026 Modern Water Purifier
