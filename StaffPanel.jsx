@@ -7,6 +7,7 @@ import React, {
 import {fetchRules,addMonths} from './ServiceRules.jsx';
 import {fetchReminderSettings} from './ReminderSettings.jsx';
 import BillPhotoPanel from './BillPhotoPanel.jsx';
+import BookingOtp from './BookingOtp.jsx';
 
 
 export function useCRMRole(supabase, session) {
@@ -1075,7 +1076,7 @@ export default function StaffPanel({
 
             {tab === 'Bookings' && (
               <section style={box}>
-                {billBooking&&<div id="staff-bill-photo"><BillPhotoPanel key={billBooking.id} supabase={supabase} bookingId={billBooking.id} canUpload={billBooking.service_status!=='cancelled'} onClose={()=>setBillBooking(null)}/></div>}
+                {billBooking&&<div id="staff-bill-photo"><BillPhotoPanel key={billBooking.id} supabase={supabase} bookingId={billBooking.id} canUpload={billBooking.service_status!=='cancelled'} onClose={()=>setBillBooking(null)}/>{billBooking.service_status==='in_progress'&&<BookingOtp key={'close-'+billBooking.id} supabase={supabase} bookingId={billBooking.id} booking={billBooking} mode="verify" onCompleted={async()=>{setBillBooking(null);setMessage('Call Close यशस्वी!');await load();}}/>}</div>}
 
                 <button
                   style={btn}
@@ -1105,7 +1106,7 @@ export default function StaffPanel({
                     {openStatus(b.service_status) ? (
                       <button style={secondary} disabled={busy} onClick={()=>startBooking(b)}>Edit</button>
                     ) : <span>Locked</span>}
-                    <button type="button" style={secondary} disabled={busy} onClick={()=>openBillPhoto(b)}>Bill Photo / बिल प्रत</button>
+                    <button type="button" style={secondary} disabled={busy} onClick={()=>openBillPhoto(b)}>{b.service_status==='in_progress'?'Bill / Stock / Call Close':'Bill Photo / बिल प्रत'}</button>
                     </div>
                   ])}
                 />

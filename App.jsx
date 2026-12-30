@@ -425,7 +425,7 @@ function AdminSettingsPanel({supabase,session,onImported,technicians}){
     <PhotoBackupPanel supabase={supabase}/>
     <section className="panel">
       <h2>App Information</h2>
-      <p>Modern Water Purifier CRM · v3.6</p>
+      <p>Modern Water Purifier CRM · v3.7</p>
       <p style={{color:'#64748b'}}>Android / iPhone PWA installation उपलब्ध आहे. इंटरनेट आवश्यक आहे. पूर्ण database restore आणि automatic photo backup अजून बाकी आहेत.</p>
     </section>
   </div>;
@@ -1306,7 +1306,7 @@ if (session && !crmAccess.error &&
         </button>
 
         <div className="sideFoot">
-          Modern Water Purifier <span>v3.6</span>
+          Modern Water Purifier <span>v3.7</span>
         </div>
       </aside>
 

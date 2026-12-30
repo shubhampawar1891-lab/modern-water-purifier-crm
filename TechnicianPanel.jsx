@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import TechnicianReport from './TechnicianReport.jsx';
+import BookingOtp from './BookingOtp.jsx';
 const css = `
 .mwp-tech {
   min-height: 100vh;
@@ -337,11 +338,10 @@ export default function TechnicianPanel({
                     </p>
                   )}
 {job.service_status === 'in_progress' && (
-  <TechnicianReport
-    key={job.booking_id}
-    supabase={supabase}
-    bookingId={job.booking_id}
-  />
+  <>
+    <TechnicianReport key={job.booking_id} supabase={supabase} bookingId={job.booking_id}/>
+    <BookingOtp key={'send-'+job.booking_id} supabase={supabase} bookingId={job.booking_id} mode="send"/>
+  </>
 )}
                   <div className="tech-actions">
                     {phone && (
