@@ -17,7 +17,7 @@ export default function TradePanel({supabase,owner=false}){
  const open=(action,data)=>{setError('');setMessage('');setForm({action,id:crypto.randomUUID(),data});};
  const newDoc=()=>open('document',{kind:tab,party_id:'',location:'shop',date:today(),due_date:'',reference:'',lines:[line()]});
  const patch=(k,v)=>setForm(f=>({...f,data:{...f.data,[k]:v}}));
- const patchLine=(i,k,v)=>patch('lines',form.data.lines.map((l,j)=>i===j?{...l,[k]:v,...(k==='product_id'?{rate:form.data.kind==='sale'?'':String(catalog.products.find(p=>p.id===v)?.purchase_price??'')}: {})}:l));
+ const patchLine=(i,k,v)=>patch('lines',form.data.lines.map((l,j)=>i===j?{...l,[k]:v,...(k==='product_id'?{rate:''}: {})}:l));
  const paid=id=>Math.round(payments.filter(p=>p.document_id===id).reduce((n,p)=>n+Number(p.amount)*100,0))/100;
  const due=d=>Math.max(0,Math.round((Number(d.total)-paid(d.id))*100)/100);
  const docNo=d=>(d.kind==='sale'?'WS-':'PB-')+String(d.number).padStart(5,'0');
