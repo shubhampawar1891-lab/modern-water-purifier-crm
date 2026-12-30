@@ -65,3 +65,16 @@ textarea {
     text-align: left;
   }
 }
+
+/* Keep every mobile navigation item reachable, including Settings and Logout. */
+@media (max-width: 650px) {
+  .sidebar {
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior-y: contain;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  }
+  .sidebar > * { flex-shrink: 0; }
+  .sidebar .navItem { min-height: 44px; }
+}
