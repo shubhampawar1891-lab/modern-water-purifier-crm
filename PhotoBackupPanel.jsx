@@ -4,15 +4,24 @@ const BUCKET='crm-service-bill-photos', BATCH=30;
 const enc=new TextEncoder();
 const crcTable=Uint32Array.from({length:256},(_,i)=>{let c=i;for(let j=0;j<8;j++)c=(c&1)?0xedb88320^(c>>>1):c>>>1;return c>>>0});
 function crc32(bytes){let c=0xffffffff;for(const b of bytes)c=crcTable[(c^b)&255]^(c>>>8);return (c^0xffffffff)>>>0}
+function zipTimestamp(value){
+ const parsed=value?new Date(value):new Date();
+ const stamp=Number.isNaN(parsed.getTime())?new Date():parsed;
+ const parts=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).formatToParts(stamp).map(p=>[p.type,p.value]));
+ const y=Number(parts.year);
+ if(y<1980)return {date:33,time:0};
+ if(y>2107)return {date:65535,time:0};
+ return {date:((y-1980)<<9)|(Number(parts.month)<<5)|Number(parts.day),time:(Number(parts.hour)<<11)|(Number(parts.minute)<<5)|(Number(parts.second)>>1)};
+}
 function zip(files){
  const chunks=[],central=[];let offset=0,centralSize=0;
  for(const f of files){
-  const name=enc.encode(f.name),bytes=f.bytes,crc=crc32(bytes);
+  const name=enc.encode(f.name),bytes=f.bytes,crc=crc32(bytes),stamp=zipTimestamp(f.created_at);
   const header=new Uint8Array(30),h=new DataView(header.buffer);
-  h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x800,true);h.setUint16(12,33,true);
+  h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x800,true);h.setUint16(10,stamp.time,true);h.setUint16(12,stamp.date,true);
   h.setUint32(14,crc,true);h.setUint32(18,bytes.length,true);h.setUint32(22,bytes.length,true);h.setUint16(26,name.length,true);
   const entry=new Uint8Array(46),e=new DataView(entry.buffer);
-  e.setUint32(0,0x02014b50,true);e.setUint16(4,20,true);e.setUint16(6,20,true);e.setUint16(8,0x800,true);e.setUint16(14,33,true);
+  e.setUint32(0,0x02014b50,true);e.setUint16(4,20,true);e.setUint16(6,20,true);e.setUint16(8,0x800,true);e.setUint16(12,stamp.time,true);e.setUint16(14,stamp.date,true);
   e.setUint32(16,crc,true);e.setUint32(20,bytes.length,true);e.setUint32(24,bytes.length,true);e.setUint16(28,name.length,true);e.setUint32(42,offset,true);
   chunks.push(header,name,bytes);central.push(entry,name);offset+=header.length+name.length+bytes.length;centralSize+=entry.length+name.length;
  }
@@ -65,7 +74,7 @@ export default function PhotoBackupPanel({supabase}){
     if(error)throw error;if(!data||data.size<1||data.size>1048576)throw new Error('Unexpected photo size: '+batch[i].path);
     const bytes=new Uint8Array(await data.arrayBuffer());
     bytesTotal+=bytes.length;
-    files.push({name:'photos/'+batch[i].path,bytes});
+    files.push({name:'photos/'+batch[i].path,bytes,created_at:batch[i].created_at});
    }
    const manifest={version:1,bucket:BUCKET,created_at:new Date().toISOString(),part:part+1,total_parts:Math.ceil(rows.length/BATCH),photos:batch.map((r,i)=>({...r,size_bytes:files[i].bytes.length})),total_bytes:bytesTotal};
    files.push({name:'manifest.json',bytes:enc.encode(JSON.stringify(manifest,null,2))});
