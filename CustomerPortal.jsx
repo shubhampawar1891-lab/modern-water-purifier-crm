@@ -2,6 +2,22 @@ import React,{useState} from 'react';
 import {Droplets,ShieldCheck,Smartphone,CalendarDays,Wrench,FileText,ChevronRight,ArrowLeft,CheckCircle2} from 'lucide-react';
 import './customer-portal.css';
 
+const cash=value=>value==null?'—':'₹'+Number(value).toLocaleString('en-IN',{maximumFractionDigits:2});
+const dt=value=>value?String(value).split('T')[0].split('-').reverse().join('-'):'—';
+const demoServices=[
+ {booking_id:1001,service_date:'2026-12-01',service_type:'One-time Service',problem:'Machine not powering on',work_done:'Power supply replaced and machine tested',parts_replaced:'SMPS, PP filter',next_service_date:'2027-04-01',service_charge:1100,paid:800,pending:300,materials:[{name:'SMPS',quantity:1,unit:'Nos'},{name:'PP Filter',quantity:1,unit:'Nos'}],bill_photo_count:1},
+ {booking_id:1000,service_date:'2026-04-01',service_type:'Installation',work_done:'Machine installed and tested',service_charge:0,paid:0,pending:0,materials:[],bill_photo_count:0}
+];
+export function CustomerServiceDetails({services=[]}){
+ return <section className="cp-card"><h2><Wrench size={20}/> सेवा इतिहास / Service history</h2>{!services.length?<p className="cp-muted">पूर्ण झालेली सर्व्हिस अद्याप नाही.</p>:services.map(s=><article className="cp-history" key={s.booking_id}><CheckCircle2 size={19}/><div style={{minWidth:0,flex:1,overflowWrap:'anywhere'}}><b>{s.service_type}</b><p><CalendarDays size={14}/> {dt(s.service_date)} · Completed</p>
+ {s.problem&&<p><strong>Problem:</strong> {s.problem}</p>}{s.work_done&&<p><strong>केलेले काम:</strong> {s.work_done}</p>}{s.parts_replaced&&<p><strong>बदललेले पार्ट्स:</strong> {s.parts_replaced}</p>}
+ {s.materials?.length>0&&<ul style={{paddingLeft:20,fontSize:14,margin:'8px 0'}}>{s.materials.map((m,i)=><li key={i}>{m.name} — {m.quantity} {m.unit}</li>)}</ul>}
+ <div className="cp-grid"><div><small>एकूण नोंदवलेले शुल्क</small><b>{cash(s.service_charge)}</b></div><div><small>जमा रक्कम / Paid</small><b>{cash(s.paid)}</b></div><div><small>बाकी / Pending</small><b>{cash(s.pending)}</b></div><div><small>पुढील सर्व्हिस</small><b>{dt(s.next_service_date)}</b></div></div>
+ {s.digital_bill&&<div style={{borderTop:'1px solid #dce6ee',paddingTop:10,marginTop:12}}><b>Digital bill {s.digital_bill.number}</b>{s.digital_bill.items.map((m,i)=><p key={i}>{m.description} · {m.quantity} {m.unit} × {cash(m.rate)} = {cash(m.amount)}</p>)}<p>Bill total: {cash(s.digital_bill.total)} · Paid: {cash(s.digital_bill.paid)} · Pending: {cash(s.digital_bill.pending)}</p></div>}
+ {s.bill_photo_count>0&&<p><FileText size={16}/> Manual bill copy ({s.bill_photo_count}) — SMS पडताळणीनंतर</p>}
+ </div></article>)}</section>;
+}
+
 export default function CustomerPortal(){
  const [name,setName]=useState(''),[phone,setPhone]=useState(''),[preview,setPreview]=useState(false),[notice,setNotice]=useState(false);
  const valid=name.trim().length>0&&/^[6-9][0-9]{9}$/.test(phone);
@@ -20,8 +36,7 @@ export default function CustomerPortal(){
   </>:<><button className="cp-back" onClick={()=>setPreview(false)}><ArrowLeft size={17}/> लॉगिनकडे परत / Back</button><div className="cp-demo">नमुना माहिती / Demo only — खरा ग्राहक डेटा नाही</div><div className="cp-intro"><h1>माझे वॉटर प्युरिफायर</h1><p>Sample customer</p></div>
    <section className="cp-card"><div className="cp-heading"><span className="cp-symbol"><Droplets size={24}/></span><div><h2>RO Water Purifier</h2><p>Sample model · MH-001</p></div></div><div className="cp-grid"><div><small>Installation / इंस्टॉलेशन</small><b>01-04-2026</b></div><div><small>Next service / पुढील सर्व्हिस</small><b>01-04-2027</b></div></div></section>
    <section className="cp-card"><h2><ShieldCheck size={20}/> AMC & Warranty</h2><div className="cp-grid"><div><small>Warranty</small><b>31-03-2027</b></div><div><small>AMC</small><b>Not started</b></div></div></section>
-   <section className="cp-card"><h2><Wrench size={20}/> सेवा इतिहास / Service history</h2><div className="cp-history"><CheckCircle2 size={19}/><div><b>Regular service</b><p><CalendarDays size={14}/> 01-12-2026</p><p>Filter cleaned · PP filter replaced</p></div></div><div className="cp-history"><CheckCircle2 size={19}/><div><b>Installation</b><p><CalendarDays size={14}/> 01-04-2026</p><p>Machine installed and tested.</p></div></div></section>
-   <section className="cp-card"><h2><FileText size={20}/> बिल आणि पेमेंट / Bills</h2><div className="cp-grid"><div><small>Service charge</small><b>₹350</b></div><div><small>Pending / बाकी</small><b>₹0</b></div></div><p className="cp-muted">खरे बिल SMS पडताळणीनंतर उपलब्ध होईल.</p></section>
+   <CustomerServiceDetails services={demoServices}/>
    <section className="cp-card"><h2>नवीन सर्व्हिस / Book service</h2><button type="button" className="cp-primary" disabled>Booking — SMS जोडल्यावर उपलब्ध</button></section>
   </>}
   <footer>© {new Date().getFullYear()} Modern Water Purifier</footer>
