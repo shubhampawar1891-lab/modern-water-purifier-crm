@@ -120,6 +120,8 @@ export default function PaymentsPanel({ supabase, allowBilling = false }) {
   const [expenses, setExpenses] = useState([]);
   const [bills,setBills]=useState([]);
   const [billPayments,setBillPayments]=useState([]);
+  const [tradeDocs,setTradeDocs]=useState([]);
+  const [tradePayments,setTradePayments]=useState([]);
 
   const [tab, setTab] = useState('Due');
   const [period, setPeriod] = useState('This Month');
@@ -140,7 +142,7 @@ export default function PaymentsPanel({ supabase, allowBilling = false }) {
     setError('');
 
     try {
-      const [c, b, a, p, e, bills, billPayments] = await Promise.all([
+      const [c, b, a, p, e, bills, billPayments, tradeDocs, tradePayments] = await Promise.all([
         readAll(() => supabase
           .from('customers')
           .select('id,name,phone')),
@@ -162,7 +164,9 @@ export default function PaymentsPanel({ supabase, allowBilling = false }) {
 
         readAll(() => supabase.from('expenses').select('*')),
         allowBilling ? readAll(()=>supabase.from('crm_billing_documents').select('id,doc_type,doc_number,document_date,customer_name,customer_phone,total').eq('doc_type','bill')) : Promise.resolve([]),
-        allowBilling ? readAll(()=>supabase.from('crm_bill_payments').select('*')) : Promise.resolve([])
+        allowBilling ? readAll(()=>supabase.from('crm_bill_payments').select('*')) : Promise.resolve([]),
+        allowBilling ? readAll(()=>supabase.from('crm_trade_documents').select('id,number,kind,party_name')) : Promise.resolve([]),
+        allowBilling ? readAll(()=>supabase.from('crm_trade_payments').select('*')) : Promise.resolve([])
       ]);
 
       setCustomers(c);
@@ -170,7 +174,7 @@ export default function PaymentsPanel({ supabase, allowBilling = false }) {
       setContracts(a);
       setPayments(p);
       setExpenses(e);
-      setBills(bills);setBillPayments(billPayments);
+      setBills(bills);setBillPayments(billPayments);setTradeDocs(tradeDocs);setTradePayments(tradePayments);
       setReady(true);
 
     } catch (e) {
@@ -259,11 +263,14 @@ export default function PaymentsPanel({ supabase, allowBilling = false }) {
     return true;
   }
 
-  const periodPayments = [...payments,...(allowBilling?billPayments:[])].filter(p =>
+  const tradeMap=new Map(tradeDocs.map(d=>[d.id,d]));
+  const tradeIncome=tradePayments.filter(p=>tradeMap.get(p.document_id)?.kind==='sale').map(p=>({...p,trade:tradeMap.get(p.document_id)}));
+  const tradeExpense=tradePayments.filter(p=>tradeMap.get(p.document_id)?.kind==='purchase').map(p=>({...p,expense_date:p.payment_date,category:'Wholesale purchase',paid_to:tradeMap.get(p.document_id)?.party_name}));
+  const periodPayments = [...payments,...(allowBilling?billPayments:[]),...tradeIncome].filter(p =>
     inPeriod(p.payment_date)
   );
 
-  const periodExpenses = expenses.filter(e =>
+  const periodExpenses = [...expenses,...tradeExpense].filter(e =>
     inPeriod(e.expense_date)
   );
 
@@ -274,6 +281,7 @@ export default function PaymentsPanel({ supabase, allowBilling = false }) {
   ) / 100;
 
   function accountOf(p) {
+    if(p.trade)return {customer:{name:p.trade.party_name},label:'Wholesale WS-'+String(p.trade.number).padStart(5,'0')};
     const key = p.billing_document_id ? 'I-'+p.billing_document_id : p.booking_id != null
       ? 'B-' + p.booking_id
       : 'A-' + p.amc_contract_id;

@@ -14,6 +14,7 @@ import UserAccessPanel from './UserAccessPanel.jsx';
 import PaymentsPanel from './PaymentsPanel.jsx';
 import BillingPanel from './BillingPanel.jsx';
 import StockPanel from './StockPanel.jsx';
+import TradePanel from './TradePanel.jsx';
 import DashboardPanel from './DashboardPanel.jsx';
 import StaffPanel, { useCRMRole } from './StaffPanel.jsx';
 import TechnicianPanel from './TechnicianPanel.jsx';
@@ -33,6 +34,7 @@ const nav=[
   ['AMC & Warranty','AMC आणि Warranty',ShieldCheck],
   ['Billing','बिल व कोटेशन',FileText],
   ['Stock','स्टॉक व्यवस्थापन',Package],
+  ['Wholesale','होलसेल व खरेदी',Package],
   ['Payments','पेमेंट',Wallet],
   ['Technicians','Technicians',UserCog],
   ['Settings','सेटिंग्ज',Settings]
@@ -1288,7 +1290,7 @@ if (session && !crmAccess.error &&
 
         <div className="sideLabel">MAIN MENU</div>
 
-        {nav.filter(([en])=>!['Settings','Billing','Stock'].includes(en)||crmAccess.role==='owner').map(([en,mr,I])=>(
+        {nav.filter(([en])=>!['Settings','Billing','Stock','Wholesale'].includes(en)||crmAccess.role==='owner').map(([en,mr,I])=>(
           <button key={en}
             className={'navItem '+(page===en?'active':'')}
             onClick={()=>goPage(en)}>
@@ -1735,6 +1737,7 @@ if (session && !crmAccess.error &&
 {page==='AMC & Warranty'&&<AMCPanel supabase={supabase}/>}
 {page==='Payments'&&<PaymentsPanel supabase={supabase} allowBilling={crmAccess.role==='owner'}/>}
 {page==='Billing'&&crmAccess.role==='owner'&&<BillingPanel supabase={supabase} customers={customers} bookings={bookings}/>}
+{page==='Wholesale'&&crmAccess.role==='owner'&&<TradePanel supabase={supabase} owner/>}
 {page==='Stock'&&crmAccess.role==='owner'&&<StockPanel supabase={supabase} technicians={technicians}/>}
 {page==='Stock'&&crmAccess.role!=='owner'&&<section className="panel"><p>Access denied.</p></section>}
 {page==='Billing'&&crmAccess.role!=='owner'&&<section className="panel"><p>प्रवेश नाही / Access denied.</p></section>}

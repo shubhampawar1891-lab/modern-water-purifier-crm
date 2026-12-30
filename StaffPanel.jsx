@@ -8,6 +8,7 @@ import {fetchRules,addMonths} from './ServiceRules.jsx';
 import {fetchReminderSettings} from './ReminderSettings.jsx';
 import BillPhotoPanel from './BillPhotoPanel.jsx';
 import BookingOtp from './BookingOtp.jsx';
+import TradePanel from './TradePanel.jsx';
 
 
 export function useCRMRole(supabase, session) {
@@ -704,6 +705,7 @@ export default function StaffPanel({
     ['History','सेवा इतिहास'],
     ['AMC','AMC आणि Warranty'],
     ['Payment','ग्राहक पेमेंट'],
+    ['Wholesale','होलसेल / Stock Tally'],
     ['Technicians','Technicians']
   ];
 
@@ -925,6 +927,7 @@ export default function StaffPanel({
         {data && !loading && (
           <>
 
+            {tab === 'Wholesale' && <TradePanel supabase={supabase}/>}
             {tab === 'Dashboard' && (
               <>
 
