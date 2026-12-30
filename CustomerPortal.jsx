@@ -8,6 +8,39 @@ const demoServices=[
  {booking_id:1001,service_date:'2026-12-01',service_type:'One-time Service',problem:'Machine not powering on',work_done:'Power supply replaced and machine tested',parts_replaced:'SMPS, PP filter',next_service_date:'2027-04-01',service_charge:1100,paid:800,pending:300,materials:[{name:'SMPS',quantity:1,unit:'Nos'},{name:'PP Filter',quantity:1,unit:'Nos'}],bill_photo_count:1},
  {booking_id:1000,service_date:'2026-04-01',service_type:'Installation',work_done:'Machine installed and tested',service_charge:0,paid:0,pending:0,materials:[],bill_photo_count:0}
 ];
+
+// Coverage is calculated from recorded dates, using the business's local calendar.
+// No dates are inferred from current settings: historic contracts stay unchanged.
+function coverageToday(){
+ const p=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(x=>[x.type,x.value]));
+ return p.year+'-'+p.month+'-'+p.day;
+}
+export function coverageStatus(start,end,today=coverageToday()){
+ const valid=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&!Number.isNaN(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d;
+ if(!start&&!end)return {label:'नोंद नाही / Not recorded',color:'#52687c',background:'#eef2f6'};
+ if(!valid(start)||!valid(end)||start>end)return {label:'तारखा तपासा / Dates incomplete',color:'#886018',background:'#fff5d9'};
+ if(today<start)return {label:'सुरू व्हायचे आहे / Upcoming',color:'#285b9a',background:'#e6f0ff'};
+ if(today>end)return {label:'मुदत संपली / Expired',color:'#a42636',background:'#fdecef'};
+ return {label:'सक्रिय / Active',color:'#137447',background:'#e4f5ea'};
+}
+function CoverageCard({title,start,end,services}){
+ const status=coverageStatus(start,end);
+ return <article style={{border:'1px solid #dce6ee',borderRadius:12,padding:14,marginTop:12}}>
+ <div style={{display:'flex',alignItems:'flex-start',justifyContent:'space-between',flexWrap:'wrap',gap:8,marginBottom:12}}><b>{title}</b><span style={{background:status.background,color:status.color,borderRadius:20,padding:'5px 10px',fontSize:12,fontWeight:650}}>{status.label}</span></div>
+ <div className="cp-grid"><div><small>सुरुवात / Valid from</small><b>{dt(start)}</b></div><div><small>समाप्ती / Valid until</small><b>{dt(end)}</b></div></div>
+ {services!=null&&<p style={{margin:'10px 0 0',fontSize:14}}>करारातील सर्व्हिस / Included services: <strong>{services}</strong></p>}
+ </article>;
+}
+export function CustomerCoverage({customer={}}){
+ const contracts=Array.isArray(customer.amc)?customer.amc:[];
+ return <section className="cp-card"><h2><ShieldCheck size={20}/> वॉरंटी आणि AMC / Coverage</h2>
+ <CoverageCard title="नवीन मशीन वॉरंटी / Machine warranty" start={customer.warranty_start_date} end={customer.warranty_expiry_date}/>
+ {contracts.length?contracts.map((a,i)=><CoverageCard key={i} title="AMC करार / Contract" start={a.start_date} end={a.end_date} services={a.included_services}/>):<CoverageCard title="AMC करार / Contract"/>}
+ <p className="cp-muted" style={{marginBottom:0}}>स्थिती CRM मध्ये नोंदवलेल्या तारखांनुसार आहे. समाप्तीची तारीखही वैध कालावधीत समाविष्ट आहे.</p>
+ </section>;
+}
+const demoCoverage={warranty_start_date:'2026-04-01',warranty_expiry_date:'2027-03-31',amc:[{start_date:'2027-04-01',end_date:'2028-03-31',included_services:3}]};
+
 export function CustomerServiceDetails({services=[]}){
  return <section className="cp-card"><h2><Wrench size={20}/> सेवा इतिहास / Service history</h2>{!services.length?<p className="cp-muted">पूर्ण झालेली सर्व्हिस अद्याप नाही.</p>:services.map(s=><article className="cp-history" key={s.booking_id}><CheckCircle2 size={19}/><div style={{minWidth:0,flex:1,overflowWrap:'anywhere'}}><b>{s.service_type}</b><p><CalendarDays size={14}/> {dt(s.service_date)} · Completed</p>
  {s.problem&&<p><strong>Problem:</strong> {s.problem}</p>}{s.work_done&&<p><strong>केलेले काम:</strong> {s.work_done}</p>}{s.parts_replaced&&<p><strong>बदललेले पार्ट्स:</strong> {s.parts_replaced}</p>}
@@ -35,7 +68,7 @@ export default function CustomerPortal(){
   </section><button type="button" className="cp-preview" onClick={()=>{setName('');setPhone('');setNotice(false);setPreview(true)}}>ग्राहकाला काय दिसेल? / View sample <ChevronRight size={18}/></button>
   </>:<><button className="cp-back" onClick={()=>setPreview(false)}><ArrowLeft size={17}/> लॉगिनकडे परत / Back</button><div className="cp-demo">नमुना माहिती / Demo only — खरा ग्राहक डेटा नाही</div><div className="cp-intro"><h1>माझे वॉटर प्युरिफायर</h1><p>Sample customer</p></div>
    <section className="cp-card"><div className="cp-heading"><span className="cp-symbol"><Droplets size={24}/></span><div><h2>RO Water Purifier</h2><p>Sample model · MH-001</p></div></div><div className="cp-grid"><div><small>Installation / इंस्टॉलेशन</small><b>01-04-2026</b></div><div><small>Next service / पुढील सर्व्हिस</small><b>01-04-2027</b></div></div></section>
-   <section className="cp-card"><h2><ShieldCheck size={20}/> AMC & Warranty</h2><div className="cp-grid"><div><small>Warranty</small><b>31-03-2027</b></div><div><small>AMC</small><b>Not started</b></div></div></section>
+   <CustomerCoverage customer={demoCoverage}/>
    <CustomerServiceDetails services={demoServices}/>
    <section className="cp-card"><h2>नवीन सर्व्हिस / Book service</h2><button type="button" className="cp-primary" disabled>Booking — SMS जोडल्यावर उपलब्ध</button></section>
   </>}
