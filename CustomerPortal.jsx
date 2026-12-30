@@ -23,18 +23,23 @@ export function coverageStatus(start,end,today=coverageToday()){
  if(today>end)return {code:'expired',label:'मुदत संपली / Expired',color:'#a42636',background:'#fdecef'};
  return {code:'active',label:'सक्रिय / Active',color:'#137447',background:'#e4f5ea'};
 }
-function CoverageCard({title,start,end,services}){
+export function quotaSummary(total,completed){
+ if(total==null||completed==null||!Number.isInteger(Number(total))||!Number.isInteger(Number(completed))||Number(total)<0||Number(completed)<0)return null;
+ return {total:Number(total),completed:Number(completed),remaining:Math.max(0,Number(total)-Number(completed))};
+}
+function CoverageCard({title,start,end,services,completed}){
  const status=coverageStatus(start,end);
+ const quota=quotaSummary(services,completed);
  return <article style={{border:'1px solid #dce6ee',borderRadius:12,padding:14,marginTop:12}}>
  <div style={{display:'flex',alignItems:'flex-start',justifyContent:'space-between',flexWrap:'wrap',gap:8,marginBottom:12}}><b>{title}</b><span style={{background:status.background,color:status.color,borderRadius:20,padding:'5px 10px',fontSize:12,fontWeight:650}}>{status.label}</span></div>
  <div className="cp-grid"><div><small>सुरुवात / Valid from</small><b>{dt(start)}</b></div><div><small>समाप्ती / Valid until</small><b>{dt(end)}</b></div></div>
- {services!=null&&<p style={{margin:'10px 0 0',fontSize:14}}>करारातील सर्व्हिस / Included services: <strong>{services}</strong></p>}
+ {quota?<div style={{marginTop:14}}><div className="cp-grid"><div><small>एकूण सर्व्हिस / Included</small><b>{quota.total}</b></div><div><small>पूर्ण / Completed</small><b>{quota.completed}</b></div><div><small>{status.code==='expired'?'न वापरलेल्या / Unused at expiry':'बाकी सर्व्हिस / Remaining'}</small><b style={{color:status.code==='expired'?'#64748b':'#137447'}}>{quota.remaining}</b></div></div><div style={{height:8,background:'#e6edf2',borderRadius:8,overflow:'hidden',marginTop:10}}><div style={{width:(quota.total>0?Math.min(100,100*quota.completed/quota.total):0)+'%',height:'100%',background:'#16805c'}}/></div>{status.code==='expired'&&<p className="cp-muted">मुदत संपली आहे; न वापरलेल्या सर्व्हिस आता उपलब्ध नाहीत.</p>}</div>:services!=null?<p className="cp-muted">एकूण सर्व्हिस: {services} · पूर्ण/बाकी गणना उपलब्ध नाही.</p>:null}
  </article>;
 }
 // Keep every recorded coverage period. Do not invent warranty for AMC-only customers.
 export function customerCoverageRecords(customer={}){
- const warranty=customer.warranty_start_date||customer.warranty_expiry_date?{kind:'warranty',start:customer.warranty_start_date,end:customer.warranty_expiry_date}:null;
- const amcs=(Array.isArray(customer.amc)?customer.amc:[]).filter(a=>a?.type==='AMC').map(a=>({kind:'amc',start:a.start_date,end:a.end_date,services:a.included_services,total:a.total,paid:a.paid,pending:a.pending}));
+ const warranty=customer.warranty_start_date||customer.warranty_expiry_date?{kind:'warranty',start:customer.warranty_start_date,end:customer.warranty_expiry_date,services:customer.warranty_included_services,completed:customer.warranty_completed_services}:null;
+ const amcs=(Array.isArray(customer.amc)?customer.amc:[]).filter(a=>a?.type==='AMC').map(a=>({kind:'amc',start:a.start_date,end:a.end_date,services:a.included_services,completed:a.completed_services,total:a.total,paid:a.paid,pending:a.pending}));
  return [...(warranty?[warranty]:[]),...amcs];
 }
 export function groupCustomerCoverage(customer={},today=coverageToday()){
@@ -54,7 +59,7 @@ export function selectCustomerCoverage(customer={},today=coverageToday()){
 }
 function CoverageRecord({record}){
  return <div>
- <CoverageCard title={record.kind==='warranty'?'नवीन मशीन वॉरंटी / Machine warranty':'AMC करार / Contract'} start={record.start} end={record.end} services={record.services}/>
+ <CoverageCard title={record.kind==='warranty'?'नवीन मशीन वॉरंटी / Machine warranty':'AMC करार / Contract'} start={record.start} end={record.end} services={record.services} completed={record.completed}/>
  {record.kind==='amc'&&record.total!=null&&<div className="cp-grid" style={{marginTop:8}}><div><small>करार रक्कम / AMC amount</small><b>{cash(record.total)}</b></div><div><small>जमा / Paid</small><b>{cash(record.paid)}</b></div><div><small>बाकी / Pending</small><b>{cash(record.pending)}</b></div></div>}
  </div>;
 }
@@ -67,11 +72,13 @@ export function CustomerCoverage({customer={}}){
  <p className="cp-muted" style={{marginBottom:0}}>स्थिती CRM मध्ये नोंदवलेल्या तारखांनुसार आहे.</p>
  </section>;
 }
+const demoRoutine=(id,date,type)=>({booking_id:id,service_date:date,service_type:type,work_done:'Routine purifier service and cleaning',service_charge:0,paid:0,pending:0,materials:[],bill_photo_count:0});
+const demoAMC={...demoServices[0],service_type:'AMC Service',service_charge:0,paid:0,pending:0};
 const demoProfiles={
- newMachine:{label:'नवीन मशीन / New machine',installation_date:'2026-04-01',next_service_date:'2027-04-01',warranty_start_date:'2026-04-01',warranty_expiry_date:'2027-03-31',amc:[],services:demoServices},
- renewed:{label:'वॉरंटी संपल्यावर AMC / Renewed AMC',installation_date:'2025-04-01',next_service_date:'2027-04-01',warranty_start_date:'2025-04-01',warranty_expiry_date:'2026-03-31',amc:[{type:'AMC',start_date:'2026-04-01',end_date:'2027-03-31',included_services:3,total:2000,paid:1500,pending:500}],services:demoServices.map(s=>s.booking_id===1000?{...s,service_date:'2025-04-01'}:s)},
- secondRenewal:{label:'दुसऱ्या वर्षी AMC Renewal / AMC history',installation_date:'2024-04-01',next_service_date:'2027-04-01',warranty_start_date:'2024-04-01',warranty_expiry_date:'2025-03-31',amc:[{type:'AMC',start_date:'2026-04-01',end_date:'2027-03-31',included_services:3,total:2200,paid:2200,pending:0},{type:'AMC',start_date:'2025-04-01',end_date:'2026-03-31',included_services:3,total:2000,paid:2000,pending:0}],services:demoServices.map(s=>s.booking_id===1000?{...s,service_date:'2024-04-01'}:s)},
- outside:{label:'इतर दुकानाचे मशीन / AMC only',next_service_date:'2027-04-01',amc:[{type:'AMC',start_date:'2026-12-01',end_date:'2027-11-30',included_services:3,total:2000,paid:2000,pending:0}],services:[{...demoServices[0],service_type:'AMC Service',service_charge:0,paid:0,pending:0}]},
+ newMachine:{label:'नवीन मशीन / New machine',installation_date:'2026-04-01',next_service_date:'2027-04-01',warranty_start_date:'2026-04-01',warranty_expiry_date:'2027-03-31',warranty_included_services:2,warranty_completed_services:1,amc:[],services:[{...demoServices[0],service_type:'Warranty Service',service_charge:0,paid:0,pending:0},demoServices[1]]},
+ renewed:{label:'वॉरंटी संपल्यावर AMC / Renewed AMC',installation_date:'2025-04-01',next_service_date:'2027-04-01',warranty_start_date:'2025-04-01',warranty_expiry_date:'2026-03-31',warranty_included_services:2,warranty_completed_services:2,amc:[{type:'AMC',start_date:'2026-04-01',end_date:'2027-03-31',included_services:3,completed_services:1,total:2000,paid:1500,pending:500}],services:[demoAMC,demoRoutine(998,'2026-01-01','Warranty Service'),demoRoutine(997,'2025-08-01','Warranty Service'),{...demoServices[1],service_date:'2025-04-01'}]},
+ secondRenewal:{label:'दुसऱ्या वर्षी AMC Renewal / AMC history',installation_date:'2024-04-01',next_service_date:'2027-04-01',warranty_start_date:'2024-04-01',warranty_expiry_date:'2025-03-31',warranty_included_services:2,warranty_completed_services:2,amc:[{type:'AMC',start_date:'2026-04-01',end_date:'2027-03-31',included_services:3,completed_services:1,total:2200,paid:2200,pending:0},{type:'AMC',start_date:'2025-04-01',end_date:'2026-03-31',included_services:3,completed_services:3,total:2000,paid:2000,pending:0}],services:[demoAMC,demoRoutine(999,'2026-03-01','AMC Service'),demoRoutine(998,'2025-11-01','AMC Service'),demoRoutine(997,'2025-07-01','AMC Service'),demoRoutine(996,'2025-01-01','Warranty Service'),demoRoutine(995,'2024-08-01','Warranty Service'),{...demoServices[1],service_date:'2024-04-01'}]},
+ outside:{label:'इतर दुकानाचे मशीन / AMC only',next_service_date:'2027-04-01',amc:[{type:'AMC',start_date:'2026-12-01',end_date:'2027-11-30',included_services:3,completed_services:1,total:2000,paid:2000,pending:0}],services:[{...demoServices[0],service_type:'AMC Service',service_charge:0,paid:0,pending:0}]},
  oneTime:{label:'फक्त एकदा सर्व्हिस / One-time',next_service_date:'2027-04-01',amc:[],services:[demoServices[0]]}
 };
 
