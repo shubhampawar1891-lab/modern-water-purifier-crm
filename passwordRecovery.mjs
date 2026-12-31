@@ -1,4 +1,4 @@
-export const PRODUCTION_ORIGIN='https://modern-water-purifier-crm.pages.dev';
+export const PRODUCTION_ORIGIN='https://crm.modernwaterpurifier.in';
 export const RESET_PATH='/?reset=password';
 export const INVALID_LINK='ही reset link चुकीची, वापरलेली किंवा expired आहे. पुन्हा Forgot Password करा. / Request a fresh reset link.';
 export function isRecoveryLocation(location){
