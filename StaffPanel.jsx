@@ -1,4 +1,5 @@
 import {usePagination,Pagination} from './Pagination.jsx';
+import {hasRecordedCustomerChange} from './customerChangeNotice.mjs';
 import React, {
   useState,
   useEffect,
@@ -1077,7 +1078,7 @@ export default function StaffPanel({
                     b.work_type,
                     dateText(b.scheduled_date),
                     techName(b.technician_id),
-                    b.service_status,
+                    <div>{b.service_status}{hasRecordedCustomerChange(b)&&<small style={{display:'block',marginTop:4,color:'#946020',fontWeight:650}}>Customer change request recorded · Notes तपासा</small>}</div>,
 
                     <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
                     {openStatus(b.service_status) ? (
