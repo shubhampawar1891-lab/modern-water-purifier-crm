@@ -1,3 +1,4 @@
+import {usePagination,Pagination} from './Pagination.jsx';
 import React, { useState, useEffect } from 'react';
 import {fetchReminderSettings} from './ReminderSettings.jsx';
 import {buildServiceReminders} from './serviceReminders.mjs';
@@ -66,6 +67,7 @@ function Card({ label, value, color = '#075985' }) {
 }
 
 function Table({ title, headers, rows, empty }) {
+  const pages=usePagination(rows,title);
   return (
     <section style={{ ...box, marginBottom: 18 }}>
       <h3 style={{ marginTop: 0 }}>{title} ({rows.length})</h3>
@@ -83,7 +85,7 @@ function Table({ title, headers, rows, empty }) {
             </tr>
           </thead>
           <tbody>
-            {rows.map((r, i) => (
+            {pages.visible.map((r, i) => (
               <tr key={i}>
                 {r.map((v, j) => (
                   <td key={j} style={cell}>{v}</td>
@@ -96,6 +98,7 @@ function Table({ title, headers, rows, empty }) {
           <p style={{ color: '#64748b' }}>{empty}</p>
         )}
       </div>
+      <Pagination data={pages}/>
     </section>
   );
 }
@@ -573,3 +576,4 @@ export default function DashboardPanel({ supabase }) {
     </section>
   );
 }
+

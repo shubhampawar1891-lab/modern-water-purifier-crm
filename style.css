@@ -78,3 +78,19 @@ textarea {
   .sidebar > * { flex-shrink: 0; }
   .sidebar .navItem { min-height: 44px; }
 }
+
+/* Smaller lists and touch-safe controls. Keep table overflow inside the table. */
+.mwp-pagination{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;margin:12px 0;color:#334155;font-size:13px}
+.mwp-pagination button{min-height:44px;border:1px solid #cbd5e1;background:white;color:#172033;border-radius:8px;padding:8px 12px;cursor:pointer;font-weight:600}
+.mwp-pagination button:disabled{opacity:.45;cursor:not-allowed}
+@media(max-width:700px){
+  .content,.panel,.stat,.stat>div,.quick>button,.grid2>*{min-width:0}
+  .panelHead,.actions{flex-wrap:wrap}
+  .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .stat{flex-wrap:wrap;overflow-wrap:anywhere}
+  .stat .trend{display:none}
+  input:not([type=checkbox]):not([type=radio]),select,textarea{font-size:16px!important;max-width:100%;min-width:0}
+  .modalBg{overflow-y:auto;overscroll-behavior:contain}
+  .modal{max-height:calc(100dvh - 30px)!important;overflow-y:auto;max-width:100%;min-width:0}
+  .menuBtn,.closeNav,.primary{min-height:44px}
+}

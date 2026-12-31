@@ -1,4 +1,5 @@
 import React,{useState,useEffect} from 'react';
+import {usePagination,Pagination} from './Pagination.jsx';
 import {createClient} from '@supabase/supabase-js';
 import {
   LayoutDashboard,Users,CalendarDays,Wrench,
@@ -967,6 +968,8 @@ export default function App(){
     ])&&(!filter||c.customer_type===filter)
   );
 
+  const customerPages=usePagination(filteredCustomers,JSON.stringify([page,query,filter]));
+
   const filteredBookings=bookings.filter(b=>
     matches([
       customerName(b.customer_id),
@@ -1504,7 +1507,7 @@ if (session && !crmAccess.error &&
                   </thead>
 
                   <tbody>
-                    {filteredCustomers.map(c=>(
+                    {customerPages.visible.map(c=>(
                       <tr key={c.id}>
                         <td><b>{c.name}</b></td>
                         <td>{c.phone}</td>
@@ -1531,7 +1534,7 @@ if (session && !crmAccess.error &&
                 </table>
               </div>
               <div className="mwp-customers-mobile" aria-label="Customer list">
-                {filteredCustomers.map(c=>(
+                {customerPages.visible.map(c=>(
                   <article className="mwp-customer-card" key={c.id}>
                     <div className="mwp-customer-heading">
                       <strong className="mwp-customer-name">{c.name}</strong>
@@ -1563,6 +1566,7 @@ if (session && !crmAccess.error &&
                   </article>
                 ))}
               </div>
+              <Pagination data={customerPages}/>
               {!filteredCustomers.length&&
                 <div className="empty">
                   कोणतेही ग्राहक सापडले नाहीत.

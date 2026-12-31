@@ -1,3 +1,4 @@
+import {usePagination,Pagination} from './Pagination.jsx';
 import React, {
   useState,
   useEffect,
@@ -256,7 +257,8 @@ function Field({
 }
 
 
-function Table({ headers, rows }) {
+function Table({ headers, rows, resetKey="" }) {
+  const pages=usePagination(rows,JSON.stringify([headers,resetKey]));
   return (
     <div className="mwp-staff-table-wrap">
       <div className="mwp-staff-desktop" style={{ overflowX: 'auto' }}>
@@ -274,7 +276,7 @@ function Table({ headers, rows }) {
         </thead>
 
         <tbody>
-          {rows.map((r, i) => (
+          {pages.visible.map((r, i) => (
             <tr key={i}>
               {r.map((v, j) => (
                 <td key={j} style={cell}>
@@ -287,7 +289,7 @@ function Table({ headers, rows }) {
       </table>
       </div>
       <div className="mwp-staff-cards">
-        {rows.map((r,i)=>(
+        {pages.visible.map((r,i)=>(
           <article key={i} className="mwp-staff-card">
             <dl className="mwp-staff-card-grid">
               {headers.map((h,j)=>(
@@ -301,6 +303,7 @@ function Table({ headers, rows }) {
         ))}
       </div>
 
+      <Pagination data={pages}/>
       {!rows.length && (
         <p>कोणतीही नोंद सापडली नाही.</p>
       )}
@@ -932,7 +935,7 @@ export default function StaffPanel({
 
                 <section style={box}>
                   <h3>Service Reminders - पुढील {reminderDays} दिवस ({serviceReminders.length})</h3>
-                  <Table
+                  <Table resetKey={query}
                     headers={['Customer','Area','Service Date','Status','Contact']}
                     rows={serviceReminders.map(r => [
                       r.name,
@@ -960,7 +963,7 @@ export default function StaffPanel({
                 <section style={box}>
                   <h3>आजची कामे</h3>
 
-                  <Table
+                  <Table resetKey={query}
                     headers={[
                       'Customer','Service','Technician'
                     ]}
@@ -1001,7 +1004,7 @@ export default function StaffPanel({
                   + New Customer
                 </button>
 
-                <Table
+                <Table resetKey={query}
                   headers={[
                     'Name','Phone','Area','Type','Action'
                   ]}
@@ -1040,7 +1043,7 @@ export default function StaffPanel({
                   + New Booking
                 </button>
 
-                <Table
+                <Table resetKey={query}
                   headers={[
                     'ID','Customer','Work','Date',
                     'Technician','Status','Action'
@@ -1073,7 +1076,7 @@ export default function StaffPanel({
               <section style={box}>
                 {billBooking&&<div id="staff-bill-photo"><BillPhotoPanel key={billBooking.id} supabase={supabase} bookingId={billBooking.id} canUpload={billBooking.service_status!=='cancelled'} onClose={()=>setBillBooking(null)}/></div>}
 
-                <Table
+                <Table resetKey={query}
                   headers={[
                     'Customer','Service Date','Work',
                     'Technician','Work Done','Next Service','Bill Photo'
@@ -1102,7 +1105,7 @@ export default function StaffPanel({
 
                   <h3>AMC Records</h3>
 
-                  <Table
+                  <Table resetKey={query}
                     headers={[
                       'Customer','Start','Expiry','Status',
                       'Total Services','Remaining'
@@ -1147,7 +1150,7 @@ export default function StaffPanel({
                 <section style={box}>
                   <h3>Warranty Records</h3>
 
-                  <Table
+                  <Table resetKey={query}
                     headers={[
                       'Customer','Model','Warranty Expiry'
                     ]}
@@ -1184,7 +1187,7 @@ export default function StaffPanel({
                 />
 
                 {customerId && (
-                  <Table
+                  <Table resetKey={query}
                     headers={[
                       'Type','Total','Paid',
                       'Pending','Due Date','Action'
@@ -1248,7 +1251,7 @@ export default function StaffPanel({
             {tab === 'Technicians' && (
               <section style={box}>
 
-                <Table
+                <Table resetKey={query}
                   headers={[
                     'Technician','Phone','Status'
                   ]}
@@ -1531,3 +1534,4 @@ export default function StaffPanel({
     </div>
   );
 }
+
