@@ -88,7 +88,7 @@ export function CustomerServiceDetails({services=[]}){
  {s.materials?.length>0&&<ul style={{paddingLeft:20,fontSize:14,margin:'8px 0'}}>{s.materials.map((m,i)=><li key={i}>{m.name} — {m.quantity} {m.unit}</li>)}</ul>}
  <div className="cp-grid"><div><small>एकूण नोंदवलेले शुल्क</small><b>{cash(s.service_charge)}</b></div><div><small>जमा रक्कम / Paid</small><b>{cash(s.paid)}</b></div><div><small>बाकी / Pending</small><b>{cash(s.pending)}</b></div><div><small>पुढील सर्व्हिस</small><b>{dt(s.next_service_date)}</b></div></div>
  {s.digital_bill&&<div style={{borderTop:'1px solid #dce6ee',paddingTop:10,marginTop:12}}><b>Digital bill {s.digital_bill.number}</b>{s.digital_bill.items.map((m,i)=><p key={i}>{m.description} · {m.quantity} {m.unit} × {cash(m.rate)} = {cash(m.amount)}</p>)}<p>Bill total: {cash(s.digital_bill.total)} · Paid: {cash(s.digital_bill.paid)} · Pending: {cash(s.digital_bill.pending)}</p></div>}
- {s.bill_photo_count>0&&<p><FileText size={16}/> Manual bill copy ({s.bill_photo_count}) — SMS पडताळणीनंतर</p>}
+ {s.bill_photo_count>0&&<p><FileText size={16}/> Manual bill copy ({s.bill_photo_count}) — WhatsApp पडताळणीनंतर</p>}
  </div></article>)}</section>;
 }
 
@@ -147,7 +147,7 @@ function BookingRequestDemo(){
  function reset(){setIssue('');setDetails('');setPreferredDate('');setSample(null);setOpen(true)}
  return <section className="cp-card" aria-label="Book service preview">
   <h2><CalendarDays size={20}/> नवीन सर्व्हिस / Book service</h2>
-  <p className="cp-muted">नमुना विनंती. SMS पडताळणी सुरू झाल्यावरच खऱ्या CRM मध्ये बुकिंग जाईल.</p>
+  <p className="cp-muted">नमुना विनंती. WhatsApp पडताळणी सुरू झाल्यावरच खऱ्या CRM मध्ये बुकिंग जाईल.</p>
   {!open&&!sample&&<button type="button" className="cp-primary" onClick={()=>setOpen(true)}>सर्व्हिस बुक करा / Book service (Demo)</button>}
   {open&&<form className="cp-form" onSubmit={submit}>
    <label>मशीनची समस्या / Select problem<select value={issue} onChange={e=>setIssue(e.target.value)} required style={fieldStyle}><option value="">समस्या निवडा / Choose problem</option>{serviceIssues.map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
