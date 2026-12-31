@@ -354,6 +354,19 @@ export default function StaffPanel({
   const [customerId, setCustomerId] = useState('');
 
   const [form, setForm] = useState(null);
+  const formPanelRef = useRef(null);
+  const formHeadingRef = useRef(null);
+  const openedFormRequest = form?.requestId;
+  useEffect(() => {
+    if (!openedFormRequest) return;
+    const frame = requestAnimationFrame(() => {
+      const panel = formPanelRef.current;
+      if (!panel) return;
+      formHeadingRef.current?.focus({preventScroll:true});
+      panel.scrollIntoView({block:'start',behavior:'auto'});
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [openedFormRequest]);
   const [billBooking,setBillBooking]=useState(null);
   const openBillPhoto=(b)=>{setBillBooking(b);setTimeout(()=>document.getElementById('staff-bill-photo')?.scrollIntoView({behavior:'smooth',block:'start'}),80);};
   const [busy, setBusy] = useState(false);
@@ -1276,12 +1289,13 @@ export default function StaffPanel({
 
 
             {form && (
-              <section style={{
+              <section ref={formPanelRef} style={{
                 ...box,
+                scrollMarginTop: 12,
                 border: '2px solid #0284c7'
               }}>
 
-                <h3>
+                <h3 tabIndex={-1} ref={formHeadingRef}>
                   {form.kind === 'customer'
                     ? 'Customer Details'
                     : form.kind === 'booking'
