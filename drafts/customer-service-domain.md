@@ -1,0 +1,5 @@
+# Customer service domain (preview only)
+
+The dedicated HTTPS service.modernwaterpurifier.in origin always opens the customer interface; it never renders staff login. This is UI separation, not authentication. Server-side authorization, verified customer phone and per-machine access must be implemented and tested before allowing real customer data or booking changes. No real information is collected or submitted through the dedicated service origin until that integration exists. The existing CRM preview retains fictitious demo scenarios. The public service page displays the current shop contact only until WhatsApp verification is active.
+
+Release checklist: merge with the compatible password recovery draft (customer-origin routing must run before recovery); test on an isolated project; verify verified WhatsApp customer identity, cross-customer access denial, single-use OTP, safe booking/cancellation flows and staff permissions; verify HTTPS and signed-out QR on iPhone and Android; do not publish/print any sticker until approved. Keep current hostnames working. No live DNS change or real messages sent.
