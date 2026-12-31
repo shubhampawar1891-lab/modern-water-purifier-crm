@@ -1,7 +1,8 @@
 import React from 'react';
 import {createRoot} from 'react-dom/client';
 import './style.css';
-import {isCustomerPortalLocation,isPublicServiceOrigin} from './portalRoutes.mjs';
+import {isPublicServiceOrigin} from './portalRoutes.mjs';
+import {resolveEntryRoute} from './entryRoute.mjs';
 
 const root=createRoot(document.getElementById('root'));
 function StartupMessage({title,details}){
@@ -14,16 +15,24 @@ class AppBoundary extends React.Component{
 }
 async function start(){
  try{
-  const isCustomerPortal=isCustomerPortalLocation(window.location);
-  if(isCustomerPortal){
+  const entry=resolveEntryRoute(window.location);
+  if(entry==='customer'){
    const {default:CustomerPortal}=await import('./CustomerPortal.jsx');
    root.render(<React.StrictMode><AppBoundary><CustomerPortal publicService={isPublicServiceOrigin(window.location)}/></AppBoundary></React.StrictMode>);
+   return;
+  }
+  if(entry==='recovery'){
+   if(!import.meta.env.VITE_SUPABASE_URL?.trim()||!import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim()){
+    root.render(<StartupMessage title="Database configuration missing" details="CRM administrator शी संपर्क साधा."/>);return;
+   }
+   const {default:PasswordRecovery}=await import('./PasswordRecovery.jsx');
+   root.render(<React.StrictMode><AppBoundary><PasswordRecovery/></AppBoundary></React.StrictMode>);
    return;
   }
   const missing=[];
   if(!import.meta.env.VITE_SUPABASE_URL?.trim())missing.push('VITE_SUPABASE_URL');
   if(!import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim())missing.push('VITE_SUPABASE_PUBLISHABLE_KEY');
-  if(missing.length){root.render(<StartupMessage title="Database configuration missing" details={'या deployment मध्ये configuration उपलब्ध नाही: '+missing.join(', ')+'. Vercel Environment Variables तपासा.'}/>);return;}
+  if(missing.length){root.render(<StartupMessage title="Database configuration missing" details={'या deployment मध्ये configuration उपलब्ध नाही: '+missing.join(', ')+'. Hosting Environment Variables तपासा.'}/>);return;}
   const [{default:App},{default:InstallApp}]=await Promise.all([import('./App.jsx'),import('./InstallApp.jsx')]);
   root.render(<React.StrictMode><AppBoundary><InstallApp/><App/></AppBoundary></React.StrictMode>);
  }catch{root.render(<StartupMessage title="CRM सुरू झाला नाही" details="Database configuration किंवा app load मध्ये अडचण आली. Admin ला कळवा."/>);}

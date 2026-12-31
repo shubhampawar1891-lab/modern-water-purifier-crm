@@ -25,6 +25,7 @@ import BillPhotoPanel from './BillPhotoPanel.jsx';
 import PhotoBackupPanel from './PhotoBackupPanel.jsx';
 import BookingConfirmation from './BookingConfirmation.jsx';
 import {addCancellationNote} from './bookingConfirmation.mjs';
+import {requestPasswordReset,PRODUCTION_ORIGIN} from './passwordRecovery.mjs';
 const supabase=createClient(
   import.meta.env.VITE_SUPABASE_URL,
   import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
@@ -465,6 +466,9 @@ export default function App(){
   const [loginError,setLoginError]=useState('');
   const [loading,setLoading]=useState(true);
   const [loggingIn,setLoggingIn]=useState(false);
+  const [forgot,setForgot]=useState(false);
+  const [resetNotice,setResetNotice]=useState('');
+  const [resetBusy,setResetBusy]=useState(false);
 
   const userId=session?.user?.id;
 
@@ -561,6 +565,18 @@ export default function App(){
     }finally{
       setLoggingIn(false);
     }
+  }
+
+  async function sendResetLink(e){
+    e.preventDefault();
+    if(resetBusy)return;
+    setResetBusy(true);setResetNotice('');
+    try{
+      const result=await requestPasswordReset(supabase.auth,email,window.location.origin,import.meta.env.VITE_CRM_RESET_ORIGIN||PRODUCTION_ORIGIN);
+      if(result.unavailable)setResetNotice('Password reset या test link वर उपलब्ध नाही. मुख्य CRM link वापरा.');
+      else if(result.invalid)setResetNotice('योग्य email लिहा. / Enter a valid email.');
+      else setResetNotice(result.ok?'हे email नोंदणीकृत असल्यास reset link पाठवली जाईल. Inbox आणि Spam तपासा.':'विनंती पूर्ण झाली नाही. थोड्या वेळाने पुन्हा प्रयत्न करा.');
+    }finally{setResetBusy(false);}
   }
 
   async function logout(){
@@ -1259,27 +1275,21 @@ if (session && !crmAccess.error &&
 
   if(!session)return(
     <div className="modalBg">
-      <form className="modal" onSubmit={login}>
+      <form className="modal" onSubmit={forgot?sendResetLink:login}>
         <div className="mwp-login-brand"><h2>Modern Water Purifier</h2></div>
-        <p>Admin Login / लॉगिन</p>
-
+        <p>{forgot?'Forgot Password / पासवर्ड विसरलात?':'Admin Login / लॉगिन'}</p>
         <label>Email
-          <input type="email" value={email}
-            required
-            onChange={e=>setEmail(e.target.value)}/>
+          <input type="email" autoComplete="email" value={email} required onChange={e=>setEmail(e.target.value)}/>
         </label>
-
-        <label>Password
-          <input type="password" value={password}
-            required
-            onChange={e=>setPassword(e.target.value)}/>
-        </label>
-
-        {loginError&&<p>{loginError}</p>}
-
-        <button className="primary"
-          type="submit" disabled={loggingIn}>
-          {loggingIn?'Logging in...':'Login'}
+        {!forgot&&<label>Password
+          <input type="password" autoComplete="current-password" value={password} required onChange={e=>setPassword(e.target.value)}/>
+        </label>}
+        {forgot?resetNotice&&<p role="status">{resetNotice}</p>:loginError&&<p role="alert">{loginError}</p>}
+        <button className="primary" type="submit" disabled={loggingIn||resetBusy}>
+          {forgot?(resetBusy?'Sending...':'Send Reset Link'):(loggingIn?'Logging in...':'Login')}
+        </button>
+        <button type="button" disabled={loggingIn||resetBusy} onClick={()=>{setForgot(!forgot);setPassword('');setLoginError('');setResetNotice('');}}>
+          {forgot?'Back to Login / लॉगिन':'Forgot Password? / पासवर्ड विसरलात?'}
         </button>
       </form>
     </div>
@@ -2377,3 +2387,4 @@ function ServiceHistoryPanel({customers}){
     </section>
   );
 }
+
