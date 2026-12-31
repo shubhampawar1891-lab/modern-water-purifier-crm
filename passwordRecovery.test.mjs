@@ -12,7 +12,13 @@ check(!h.recoveryTokens(l('','#type=recovery&error_code=otp_expired&access_token
 check(!h.recoveryTokens(l('','#type=recovery&access_token=demo')),'missing refresh token');
 const tokens=h.recoveryTokens(l('','#type=recovery&access_token=demo&refresh_token=demo2'));
 check(tokens?.access_token==='demo'&&tokens?.refresh_token==='demo2','fragment parsed');
+check(p==='https://crm.modernwaterpurifier.in','official custom domain');
 check(h.resetRedirect(p)===p+'/?reset=password','canonical redirect');
+check(!h.resetRedirect('https://modern-water-purifier-crm.pages.dev'),'old fallback login only');
+check(!h.resetRedirect('https://crm.modernwaterpurifier.in.evil.example'),'lookalike blocked');
+check(!h.resetRedirect('https://service.modernwaterpurifier.in'),'customer origin blocked');
+check(h.resetRedirect('https://mwp-recovery-test-20261231.pages.dev','https://mwp-recovery-test-20261231.pages.dev')==='https://mwp-recovery-test-20261231.pages.dev/?reset=password','isolated test explicit override');
+check(!h.resetRedirect(p,'https://mwp-recovery-test-20261231.pages.dev'),'test build cannot redirect to production');
 check(!h.resetRedirect('https://unknown.pages.dev'),'preview blocked');
 check(!h.resetRedirect('http://localhost:3000','http://localhost:3000'),'HTTP blocked');
 check(!h.resetRedirect(p,p+'/somewhere'),'path not accepted');
