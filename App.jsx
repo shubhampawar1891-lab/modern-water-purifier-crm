@@ -1,5 +1,6 @@
 import React,{useState,useEffect} from 'react';
 import {usePagination,Pagination} from './Pagination.jsx';
+import {hasRecordedCustomerChange} from './customerChangeNotice.mjs';
 import {createClient} from '@supabase/supabase-js';
 import {
   LayoutDashboard,Users,CalendarDays,Wrench,
@@ -1116,7 +1117,7 @@ export default function App(){
                 <td>{formatDate(b.booking_date)}</td>
                 <td>{formatDate(b.scheduled_date)}</td>
                 <td>{technicianName(b.technician_id)}</td>
-                <td><Status value={b.service_status}/></td>
+                <td><Status value={b.service_status}/>{hasRecordedCustomerChange(b)&&<small style={{display:'block',marginTop:4,color:'#946020',fontWeight:650}}>Customer change request recorded · Notes तपासा</small>}</td>
                 <td>{money(b.service_charge)}</td>
                 <td>
                   <Actions
@@ -1145,6 +1146,7 @@ export default function App(){
                 <Status value={b.service_status}/>
               </div>
               <div className="mwp-booking-card-work">{b.work_type||'—'}</div>
+              {hasRecordedCustomerChange(b)&&<small style={{display:'block',marginTop:4,color:'#946020',fontWeight:650}}>Customer change request recorded · Notes तपासा</small>}
               <dl className="mwp-booking-card-grid">
                 <div><dt>Service Date</dt><dd>{formatDate(b.scheduled_date)}</dd></div>
                 <div><dt>Technician</dt><dd>{technicianName(b.technician_id)}</dd></div>
