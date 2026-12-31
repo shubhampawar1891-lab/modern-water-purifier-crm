@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import {fetchReminderSettings} from './ReminderSettings.jsx';
+import {buildServiceReminders} from './serviceReminders.mjs';
 
 const today = () =>
   new Date(Date.now() + 19800000)
@@ -143,7 +144,7 @@ export default function DashboardPanel({ supabase }) {
         history, reminders
       ] = await Promise.all([
         readAll(supabase, 'customers',
-          'id,name,phone,area,warranty_expiry_date,next_service_date'),
+          'id,name,phone,area,warranty_expiry_date,next_service_date,last_service_date,customer_status'),
 
         readAll(supabase, 'bookings',
           'id,customer_id,technician_id,work_type,scheduled_date,service_status,completed_date,service_charge,paid_amount,payment_due_date,payment_followup_date'),
@@ -227,7 +228,7 @@ export default function DashboardPanel({ supabase }) {
     id ? techMap.get(String(id)) || 'Unknown' : 'Not Assigned';
 
   const status = b =>
-    String(b.service_status || '').toLowerCase();
+    String(b.service_status || '').trim().toLowerCase();
 
   const open = bookings.filter(b =>
     ['pending', 'in_progress'].includes(status(b))
@@ -354,57 +355,7 @@ export default function DashboardPanel({ supabase }) {
     ['Overdue', 'Due Today', 'Upcoming'].includes(r.state)
   ).sort((a, b) => a.reminder.localeCompare(b.reminder));
 
-  const latestHistory = new Map();
-
-  history.forEach(h => {
-    const id = String(h.customer_id);
-    const previous = latestHistory.get(id);
-
-    if (!previous ||
-      day(h.service_date) >= day(previous.service_date)) {
-      latestHistory.set(id, h);
-    }
-  });
-
-  const latestCompleted = new Map();
-
-  bookings.filter(b =>
-    status(b) === 'completed'
-  ).forEach(b => {
-    const id = String(b.customer_id);
-    const d = day(b.completed_date);
-
-    if (d > (latestCompleted.get(id) || '')) {
-      latestCompleted.set(id, d);
-    }
-  });
-
-  const serviceReminders = customers.map(c => {
-    const id = String(c.id);
-    const h = latestHistory.get(id);
-    const d = day(c.next_service_date || h?.next_service_date);
-
-    const lastService = [
-      day(h?.service_date),
-      latestCompleted.get(id) || ''
-    ].sort().pop();
-
-    const alreadyBooked = open.some(b =>
-      String(b.customer_id) === id &&
-      day(b.scheduled_date) === d
-    );
-
-   return {
-      name: c.name,
-      area: c.area,
-      phone: c.phone,
-      date: d,
-      alreadyBooked: alreadyBooked,
-      valid: d && d > lastService
-    };
-  }).filter(r =>
-    r.valid && r.date <= addDays(now, reminders.service_days)
-  ).sort((a, b) => a.date.localeCompare(b.date));
+  const serviceReminders = buildServiceReminders(customers, bookings, history, now, reminders.service_days);
 
   const techWork = new Map();
 
