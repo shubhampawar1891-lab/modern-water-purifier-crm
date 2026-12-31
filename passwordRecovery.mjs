@@ -51,3 +51,18 @@ export async function changeRecoveredPassword(auth,verifiedId,password,confirmat
  catch{return {updated:true,signedOut:false};}
  }catch{return {updated:false,signedOut:false};}
 }
+
+export async function verifyRecoveryCode(auth,email,code,origin,allowed=PRODUCTION_ORIGIN){
+ if(!resetRedirect(origin,allowed)||typeof email!=='string'||typeof code!=='string'||!/^\d{6}$/.test(code))return null;
+ const address=email.trim();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address))return null;
+ try{
+  const {data,error}=await auth.verifyOtp({email:address,token:code,type:'recovery'});
+  if(error||!data?.session?.user?.id)return null;
+  const verified=await auth.getUser();
+  const user=verified.data?.user;
+  if(verified.error||user?.id!==data.session.user.id||String(user?.email||'').toLowerCase()!==address.toLowerCase()){
+   try{await auth.signOut({scope:'local'});}catch{}return null;
+  }
+  return user.id;
+ }catch{return null;}
+}

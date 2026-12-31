@@ -43,4 +43,14 @@ check((await h.changeRecoveredPassword(valid,user.id,'long-test-pass1','long-tes
 check(!(await h.changeRecoveredPassword({...valid,updateUser:async()=>({error:'rejected'})},user.id,'long-test-pass1','long-test-pass1')).updated,'update error not success');
 const partial=await h.changeRecoveredPassword({...valid,signOut:async()=>({error:'network'})},user.id,'long-test-pass1','long-test-pass1');
 check(partial.updated&&!partial.signedOut,'signout failure reported');
+const codeUser={id:'fake-user',email:'demo@example.com'};let otpCalls=[];
+const codeAuth={verifyOtp:async p=>{otpCalls.push(p);return {data:{session:{user:codeUser}},error:null}},getUser:async()=>({data:{user:codeUser},error:null})};
+check(await h.verifyRecoveryCode(codeAuth,'Demo@example.com','012345',p)===codeUser.id,'verified recovery code and user identity');
+check(otpCalls[0].type==='recovery'&&otpCalls[0].token==='012345','uses recovery verification');
+check(await h.verifyRecoveryCode(codeAuth,'demo@example.com','1234',p)===null&&otpCalls.length===1,'invalid code blocked without network');
+check(await h.verifyRecoveryCode(codeAuth,'invalid','012345',p)===null&&otpCalls.length===1,'invalid email blocked');
+check(await h.verifyRecoveryCode(codeAuth,'demo@example.com','012345','https://evil.example')===null&&otpCalls.length===1,'untrusted origin blocked');
+check(await h.verifyRecoveryCode({...codeAuth,verifyOtp:async()=>({error:'expired'})},'demo@example.com','012345',p)===null,'expired code blocked');
+let signedOut=false;check(await h.verifyRecoveryCode({...codeAuth,getUser:async()=>({data:{user:{id:'other',email:'demo@example.com'}}}),signOut:async()=>{signedOut=true}},'demo@example.com','012345',p)===null&&signedOut,'identity mismatch locally signed out');
+check(await h.verifyRecoveryCode({...codeAuth,getUser:async()=>({data:{user:{id:'fake-user',email:'other@example.com'}}})},'demo@example.com','012345',p)===null,'different email blocked');
 console.log(count,'mocked recovery checks PASS');

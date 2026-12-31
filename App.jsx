@@ -25,7 +25,7 @@ import BillPhotoPanel from './BillPhotoPanel.jsx';
 import PhotoBackupPanel from './PhotoBackupPanel.jsx';
 import BookingConfirmation from './BookingConfirmation.jsx';
 import {addCancellationNote} from './bookingConfirmation.mjs';
-import {requestPasswordReset,PRODUCTION_ORIGIN} from './passwordRecovery.mjs';
+import {requestPasswordReset,resetRedirect,PRODUCTION_ORIGIN} from './passwordRecovery.mjs';
 const supabase=createClient(
   import.meta.env.VITE_SUPABASE_URL,
   import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
@@ -575,7 +575,7 @@ export default function App(){
       const result=await requestPasswordReset(supabase.auth,email,window.location.origin,import.meta.env.VITE_CRM_RESET_ORIGIN||PRODUCTION_ORIGIN);
       if(result.unavailable)setResetNotice('Password reset या test link वर उपलब्ध नाही. मुख्य CRM link वापरा.');
       else if(result.invalid)setResetNotice('योग्य email लिहा. / Enter a valid email.');
-      else setResetNotice(result.ok?'हे email नोंदणीकृत असल्यास reset link पाठवली जाईल. Inbox आणि Spam तपासा.':'विनंती पूर्ण झाली नाही. थोड्या वेळाने पुन्हा प्रयत्न करा.');
+      else setResetNotice(result.ok?'हे email नोंदणीकृत असल्यास ६ अंकी reset code येईल. Inbox/Spam तपासून Enter Email Code दाबा.':'विनंती पूर्ण झाली नाही. थोड्या वेळाने पुन्हा प्रयत्न करा.');
     }finally{setResetBusy(false);}
   }
 
@@ -1286,8 +1286,9 @@ if (session && !crmAccess.error &&
         </label>}
         {forgot?resetNotice&&<p role="status">{resetNotice}</p>:loginError&&<p role="alert">{loginError}</p>}
         <button className="primary" type="submit" disabled={loggingIn||resetBusy}>
-          {forgot?(resetBusy?'Sending...':'Send Reset Link'):(loggingIn?'Logging in...':'Login')}
+          {forgot?(resetBusy?'Sending...':'Send Reset Code'):(loggingIn?'Logging in...':'Login')}
         </button>
+        {forgot&&resetRedirect(window.location.origin,import.meta.env.VITE_CRM_RESET_ORIGIN||PRODUCTION_ORIGIN)&&<button type="button" disabled={resetBusy} onClick={()=>window.location.assign('/?reset=password')}>Enter Email Code / ईमेल कोड टाका</button>}
         <button type="button" disabled={loggingIn||resetBusy} onClick={()=>{setForgot(!forgot);setPassword('');setLoginError('');setResetNotice('');}}>
           {forgot?'Back to Login / लॉगिन':'Forgot Password? / पासवर्ड विसरलात?'}
         </button>
