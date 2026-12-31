@@ -1396,7 +1396,7 @@ export default function StaffPanel({
                             value={form.values.booking_source}
                             options={Array.from(new Set([
                               'Phone','WhatsApp',
-                              'Walk-in','Other',
+                              'Walk-in','Customer QR','Other',
                               form.values.booking_source
                             ])).map(t => [t,t])}
                             change={v => patch('booking_source',v)}
