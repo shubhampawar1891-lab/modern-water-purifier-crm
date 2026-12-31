@@ -150,6 +150,10 @@ export default function CustomerPortal(){
  return <div className="cp-shell">
   <header className="cp-header"><div className="cp-brand"><span className="cp-logo"><Droplets size={25}/></span><div><b>Modern Water Purifier</b><small>ग्राहक सुविधा / Customer Portal</small></div></div></header>
   <main className="cp-main">
+  <aside className="cp-card" style={{padding:14,display:'flex',alignItems:'center',justifyContent:'space-between',gap:12,flexWrap:'wrap'}} aria-label="Shop contact">
+   <div><b>दुकानाशी संपर्क / Contact shop</b><p className="cp-muted" style={{margin:'3px 0 0'}}>सर्व्हिससाठी थेट फोन करा</p></div>
+   <a href="tel:+919325579521" className="cp-primary" style={{width:'auto',minHeight:44,textDecoration:'none',whiteSpace:'nowrap'}} aria-label="Call Modern Water Purifier 9325579521"><Smartphone size={18}/> 9325579521</a>
+  </aside>
   {!preview?<><div className="cp-intro"><h1>माझे वॉटर प्युरिफायर</h1><p>My water purifier</p></div>
   <section className="cp-card"><div className="cp-heading"><span className="cp-symbol"><Smartphone size={24}/></span><div><h2>ग्राहक लॉगिन</h2><p>Customer login</p></div></div>
    <form onSubmit={e=>{e.preventDefault();if(valid)setNotice(true)}} className="cp-form">
