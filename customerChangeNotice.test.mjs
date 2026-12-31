@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {hasRecordedCustomerChange as h} from './customerChangeNotice.mjs';
+const c='Customer QR: CANCELLATION REQUESTED (not cancelled)',r='Customer QR: RESCHEDULE REQUESTED (not confirmed)';
+assert.ok(h({service_status:'pending',notes:c}));
+assert.ok(h({service_status:'pending ',notes:'office\n\n'+r+'\nReason: demo'}));
+assert.ok(h({service_status:'in_progress',notes:r}));
+assert.ok(!h({service_status:'cancelled',notes:c}));
+assert.ok(!h({service_status:'completed',notes:r}));
+assert.ok(!h({service_status:'pending',notes:'Other note'}));
+assert.ok(!h(null));
+assert.ok(!h({service_status:'pending',notes:'Reason: '+c}));
+console.log('8 change notice checks PASS');
