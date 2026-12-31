@@ -1,0 +1,6 @@
+import assert from 'node:assert/strict';
+import {isPublicServiceOrigin,isCustomerPortalLocation} from './portalRoutes.mjs';
+const l=(url)=>new URL(url); let count=0;const check=(x,m)=>{assert.ok(x,m);count++};
+for(const path of ['/','/?portal=staff','/?reset=password','/admin','/?portal=customer','/anything#type=recovery']){const loc=l('https://service.modernwaterpurifier.in'+path);check(isPublicServiceOrigin(loc),'exact service host');check(isCustomerPortalLocation(loc),'never routes to admin');}
+for(const host of ['https://crm.modernwaterpurifier.in','https://modern-water-purifier-crm.pages.dev','https://modern-water-purifier-crm.vercel.app','https://example.pages.dev']){check(!isPublicServiceOrigin(l(host)),'not public service');check(!isCustomerPortalLocation(l(host)),'staff remains available');check(isCustomerPortalLocation(l(host+'/?portal=customer')),'old portal preview remains');}
+check(!isPublicServiceOrigin(l('https://service.modernwaterpurifier.in.evil.example')),'lookalike not trusted');check(!isPublicServiceOrigin(l('http://service.modernwaterpurifier.in')),'HTTPS only');console.log(count,'customer portal routing checks PASS');
