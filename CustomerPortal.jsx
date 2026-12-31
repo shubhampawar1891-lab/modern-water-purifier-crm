@@ -173,7 +173,7 @@ function BookingRequestDemo(){
  </section>;
 }
 
-export default function CustomerPortal(){
+export default function CustomerPortal({publicService=false}){
  const [name,setName]=useState(''),[phone,setPhone]=useState(''),[preview,setPreview]=useState(false),[notice,setNotice]=useState(false);
  const [demoKind,setDemoKind]=useState('newMachine');
  const demoCustomer=demoProfiles[demoKind];
@@ -187,13 +187,13 @@ export default function CustomerPortal(){
   </aside>
   {!preview?<><div className="cp-intro"><h1>माझे वॉटर प्युरिफायर</h1><p>My water purifier</p></div>
   <section className="cp-card"><div className="cp-heading"><span className="cp-symbol"><Smartphone size={24}/></span><div><h2>ग्राहक लॉगिन</h2><p>Customer login</p></div></div>
-   <form onSubmit={e=>{e.preventDefault();if(valid)setNotice(true)}} className="cp-form">
+   {publicService?<div className="cp-status" role="status"><ShieldCheck size={19}/><span>ऑनलाइन WhatsApp OTP पडताळणी अजून सुरू झालेली नाही. सर्व्हिससाठी वरील दुकानाच्या क्रमांकावर संपर्क करा. / Online verification is not available yet. Please call the shop.</span></div>:<form onSubmit={e=>{e.preventDefault();if(valid)setNotice(true)}} className="cp-form">
     <label>ग्राहकाचे नाव / Full name<input autoComplete="name" required maxLength={150} value={name} onChange={e=>{setName(e.target.value);setNotice(false)}} placeholder="नाव टाका"/></label>
     <label>नोंदणीकृत मोबाईल / Registered mobile<div className="cp-phone"><span>+91</span><input autoComplete="tel-national" inputMode="numeric" type="tel" required pattern="[6-9][0-9]{9}" maxLength={10} value={phone} onChange={e=>{setPhone(e.target.value.replace(/\D/g,'').slice(0,10));setNotice(false)}} placeholder="10 digit mobile number"/></div></label>
-    <button className="cp-primary" type="submit" disabled={!valid}>SMS OTP पाठवा / Send OTP <ChevronRight size={18}/></button>
-   </form>
-   <div className="cp-status" role="status"><ShieldCheck size={19}/><span>{notice?'SMS अजून सुरू केलेला नाही. OTP पाठवलेला नाही; तुमची माहिती जतन केलेली नाही.':'SMS पडताळणी लवकरच उपलब्ध होईल. सध्या हा फक्त पूर्वावलोकन फॉर्म आहे.'}</span></div>
-  </section><button type="button" className="cp-preview" onClick={()=>{setName('');setPhone('');setNotice(false);setPreview(true)}}>ग्राहकाला काय दिसेल? / View sample <ChevronRight size={18}/></button>
+    <button className="cp-primary" type="submit" disabled={!valid}>WhatsApp OTP (Demo) <ChevronRight size={18}/></button>
+   </form>}
+   {!publicService&&<div className="cp-status" role="status"><ShieldCheck size={19}/><span>{notice?'WhatsApp OTP अजून सुरू केलेला नाही. OTP पाठवलेला नाही; तुमची माहिती जतन केलेली नाही.':'WhatsApp पडताळणी लवकरच उपलब्ध होईल. सध्या हा फक्त पूर्वावलोकन फॉर्म आहे.'}</span></div>}
+  </section>{!publicService&&<button type="button" className="cp-preview" onClick={()=>{setName('');setPhone('');setNotice(false);setPreview(true)}}>ग्राहकाला काय दिसेल? / View sample <ChevronRight size={18}/></button>}
   </>:<><button className="cp-back" onClick={()=>setPreview(false)}><ArrowLeft size={17}/> लॉगिनकडे परत / Back</button><div className="cp-demo">नमुना माहिती / Demo only — खरा ग्राहक डेटा नाही</div><div className="cp-intro"><h1>माझे वॉटर प्युरिफायर</h1><p>Sample customer</p></div><section className="cp-card cp-form"><label>ग्राहक प्रकार (नमुना) / Demo scenario<select value={demoKind} onChange={e=>setDemoKind(e.target.value)} style={{width:"100%",padding:12,border:"1px solid #cad7e2",borderRadius:10,background:"#fff",color:"#17263b",font:"inherit"}}>{Object.entries(demoProfiles).map(([k,d])=><option key={k} value={k}>{d.label}</option>)}</select></label></section>
    <section className="cp-card"><div className="cp-heading"><span className="cp-symbol"><Droplets size={24}/></span><div><h2>RO Water Purifier</h2><p>Sample model · MH-001</p></div></div><div className="cp-grid">{demoCustomer.installation_date&&<div><small>Installation / इंस्टॉलेशन</small><b>{dt(demoCustomer.installation_date)}</b></div>}<div><small>Next service / पुढील सर्व्हिस</small><b>{dt(demoCustomer.next_service_date)}</b></div></div></section>
    <BookingRequestDemo key={demoKind}/>
