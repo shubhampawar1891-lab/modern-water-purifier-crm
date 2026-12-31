@@ -1,0 +1,8 @@
+# Combined CRM release candidate — not production
+
+- Main is unchanged. Combines the tested service reminders, mobile pagination/startup screen, and owner-only purchase originals.
+- The purchase bucket creates immutable original files (PDF/JPEG/PNG, up to 15 MiB). No overwrite/delete.
+- Apply purchase-original-storage.sql and purchase-backup-read-only.sql ONLY after explicit production release approval and a verified pre-release backup. Before applying, inspect schema and existing storage policies. Do not rerun blindly.
+- Create a dedicated production Supabase Auth backup account with NO CRM user role, then add only its UUID to crm_purchase_backup_readers. Never reuse the owner login or the test user. Private Apps Script properties hold the dedicated password; use a publishable key, not service-role. This replaces the earlier privileged Edge draft; do not deploy the JWT-disabled Edge function.
+- Add purchase-backup-readonly.gs as a separate file to the existing Modern Backup Apps Script project. Preserve existing bill photo backup, and keep the limited Drive scope. Run once and verify owner-only file hashes, then schedule the dedicated function through Apps Script Triggers after confirming successful manual run. No paid service required. Test-only schedule and credentials are separate.
+- Verified isolated test: 14 live storage checks; exact 3 files; actual private Drive transfer; live read-only script copied 3, one-time time-driven repeat skipped all 3 with zero failures; 48 simulated mobile and iPhone owner dashboard/search passed. Final real Android, all-role integrated workflow, full recovery and production backup verification remain pending.
