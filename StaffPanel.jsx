@@ -785,9 +785,9 @@ export default function StaffPanel({
       }}>
 
         <div className="mwp-workspace-brand">
-        <img className="mwp-brand-symbol" src="/brand-icon-192-v1.png" alt="Modern Water Purifier logo" width="48" height="48"/><div>
+        <div>
           <strong style={{ fontSize: 19 }}>
-            MODERN WATER PURIFIER
+            Modern Water Purifier
           </strong>
 
           <div style={{

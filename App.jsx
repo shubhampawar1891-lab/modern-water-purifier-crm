@@ -1258,7 +1258,7 @@ if (session && !crmAccess.error &&
   if(!session)return(
     <div className="modalBg">
       <form className="modal" onSubmit={login}>
-        <div className="mwp-login-brand"><img src="/brand-logo-v1.jpg" alt="Modern Water Purifier logo" width="112" height="112"/><h2>Modern Water Purifier</h2></div>
+        <div className="mwp-login-brand"><h2>Modern Water Purifier</h2></div>
         <p>Admin Login / लॉगिन</p>
 
         <label>Email
@@ -1289,10 +1289,10 @@ if (session && !crmAccess.error &&
       <aside className={'sidebar '+(mobile?'open':'')}>
 
         <div className="brand">
-          <img className="mwp-sidebar-logo" src="/brand-icon-192-v1.png" alt="Modern Water Purifier logo" width="52" height="52"/>
+          
           <div>
-            <b>MODERN</b>
-            <span>WATER PURIFIER</span>
+            <b>Modern</b>
+            <span>Water Purifier</span>
           </div>
           <button className="closeNav"
             onClick={()=>setMobile(false)}>
@@ -1334,7 +1334,7 @@ if (session && !crmAccess.error &&
             onClick={()=>setMobile(true)}>
             <Menu/>
           </button>
-          <div className="mwp-heading-brand"><img className="mwp-brand-symbol" src="/brand-icon-192-v1.png" alt="Modern Water Purifier logo" width="42" height="42"/><div><strong>Modern Water Purifier</strong><small>{title?.[1]}</small></div></div>
+          <div className="mwp-heading-brand"><div><strong>Modern Water Purifier</strong><small>{title?.[1]}</small></div></div>
           <div className="avatar mwp-role-pill">{crmAccess.role==='owner'?'OWNER':'MANAGER'}</div>
         </header>
 

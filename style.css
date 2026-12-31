@@ -131,3 +131,15 @@ body{font-family:system-ui,-apple-system,'Segoe UI','Noto Sans Devanagari',sans-
 .mwp-smart-dashboard .mwp-smart-heading{padding:14px;border-radius:13px;background:#edf7fb}.mwp-smart-dashboard h3{font-weight:750;color:#173c55}
 @media(max-width:700px){.mwp-dashboard .welcome{padding:20px;margin-bottom:14px;gap:14px}.mwp-dashboard .welcome h1{font-size:26px}.mwp-dashboard .stats{gap:10px}.mwp-dashboard .stat{padding:13px;min-height:124px;gap:8px;flex-direction:column}.mwp-dashboard .statIcon{padding:8px}.mwp-dashboard .statIcon svg{width:19px;height:19px}.mwp-dashboard .stat span{font-size:12px}.mwp-dashboard .stat strong{font-size:23px}.mwp-dashboard .stat small{font-size:11px}.mwp-dashboard .quick button{padding:12px}.mwp-dashboard .panel{padding:14px}.mwp-heading-brand strong{font-size:13px}.mwp-heading-brand small{font-size:10px}.mwp-heading-brand .mwp-brand-symbol{width:35px;height:35px}.mwp-role-pill{font-size:9px;padding:6px 8px}.mwp-overview-heading span{font-size:11px}}
 @media(max-width:360px){.mwp-role-pill{display:none}.mwp-dashboard .quick button{font-size:12px}.mwp-dashboard .welcome{padding:16px}.mwp-dashboard .stats{gap:8px}.mwp-dashboard .stat{padding:10px}}
+
+/* Text-only wordmark in CRM screens; original artwork is reserved for the installed app icon and invoices. */
+.brand{justify-content:space-between;border-bottom:1px solid #29445e;padding:0 8px 20px;margin-bottom:10px}
+.brand>div{min-width:0}
+.brand b{font-size:25px;line-height:1.1;letter-spacing:-.5px;font-weight:800;color:#b9efff}
+.brand span{font-size:15px;font-weight:750;letter-spacing:.1px;color:#f5fbff;margin-top:4px}
+.mwp-heading-brand strong{font-size:clamp(16px,2.2vw,22px);font-weight:800;letter-spacing:-.45px;line-height:1.25;color:#08769a}
+.mwp-heading-brand small{color:#526b80;font-weight:550}
+.mwp-login-brand h2{font-size:clamp(23px,5.6vw,28px);font-weight:800;letter-spacing:-.6px;line-height:1.2;color:#08769a;margin:4px 0 14px}
+.mwp-workspace-brand strong{font-size:clamp(18px,3vw,24px)!important;font-weight:800;letter-spacing:-.4px;color:#ecfbff!important;line-height:1.2}
+.cp-header .cp-brand b{font-size:clamp(19px,4.5vw,24px);font-weight:800;line-height:1.2;letter-spacing:-.5px;color:#08769a}
+@media(max-width:700px){.mwp-heading-brand strong{font-size:clamp(16px,4.25vw,20px)}.mwp-heading-brand small{font-size:11px}.brand b{font-size:25px}.brand span{font-size:15px}}

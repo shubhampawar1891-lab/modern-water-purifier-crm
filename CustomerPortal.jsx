@@ -179,7 +179,7 @@ export default function CustomerPortal(){
  const demoCustomer=demoProfiles[demoKind];
  const valid=name.trim().length>0&&/^[6-9][0-9]{9}$/.test(phone);
  return <div className="cp-shell">
-  <header className="cp-header"><div className="cp-brand"><img className="mwp-brand-symbol" src="/brand-icon-192-v1.png" alt="Modern Water Purifier logo" width="48" height="48"/><div><b>Modern Water Purifier</b><small>ग्राहक सुविधा / Customer Portal</small></div></div></header>
+  <header className="cp-header"><div className="cp-brand"><div><b>Modern Water Purifier</b><small>ग्राहक सुविधा / Customer Portal</small></div></div></header>
   <main className="cp-main">
   <aside className="cp-card" style={{padding:14,display:'flex',alignItems:'center',justifyContent:'space-between',gap:12,flexWrap:'wrap'}} aria-label="Shop contact">
    <div><b>दुकानाशी संपर्क / Contact shop</b><p className="cp-muted" style={{margin:'3px 0 0'}}>सर्व्हिससाठी थेट फोन करा</p></div>
