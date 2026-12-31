@@ -143,3 +143,9 @@ body{font-family:system-ui,-apple-system,'Segoe UI','Noto Sans Devanagari',sans-
 .mwp-workspace-brand strong{font-size:clamp(18px,3vw,24px)!important;font-weight:800;letter-spacing:-.4px;color:#ecfbff!important;line-height:1.2}
 .cp-header .cp-brand b{font-size:clamp(19px,4.5vw,24px);font-weight:800;line-height:1.2;letter-spacing:-.5px;color:#08769a}
 @media(max-width:700px){.mwp-heading-brand strong{font-size:clamp(16px,4.25vw,20px)}.mwp-heading-brand small{font-size:11px}.brand b{font-size:25px}.brand span{font-size:15px}}
+
+/* Heavier original navy wordmark colour. */
+.mwp-heading-brand strong,.mwp-login-brand h2,.cp-header .cp-brand b{color:#153650;font-weight:900;letter-spacing:-.55px}
+.brand b{color:#fff;font-weight:900}
+.brand span{color:#dce8f5;font-weight:850}
+.mwp-workspace-brand strong{color:#fff!important;font-weight:900}
