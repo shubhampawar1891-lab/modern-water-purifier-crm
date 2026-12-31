@@ -1901,7 +1901,7 @@ if (session && !crmAccess.error &&
 
             {field('booking_source','Booking Source',{
               required:true,
-              options:['Phone','WhatsApp','Walk-in','Other']
+              options:['Phone','WhatsApp','Walk-in','Customer QR','Other']
             })}
 
             {field('work_type','कामाचा प्रकार / Work Type',{
