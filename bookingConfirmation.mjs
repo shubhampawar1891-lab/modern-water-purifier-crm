@@ -39,5 +39,7 @@ export function bookingCancellation(booking,customer,technician){
 export function addCancellationNote(notes,reason){
  const cleaned=String(reason??'').trim();
  if(!cleaned||cleaned.length>500)throw Error('Cancellation reason required (1–500 characters).');
- return [String(notes??'').trim(),'Cancellation reason: '+cleaned].filter(Boolean).join('\n');
+ const combined=[String(notes??'').trim(),'Cancellation reason: '+cleaned].filter(Boolean).join('\n');
+ if(combined.length>2000)throw Error('Booking notes too long. Shorten the notes before saving the cancellation reason.');
+ return combined;
 }

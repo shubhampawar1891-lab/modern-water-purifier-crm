@@ -17,3 +17,5 @@ test('bad customer number prevents customer draft',()=>assert.equal(bookingCance
 test('no assignment: no technician draft',()=>assert.equal(bookingCancellation({...b,technician_id:null},c,t).technician,undefined));
 test('reason preserves existing notes',()=>assert.equal(addCancellationNote('Existing note','Client unavailable'),'Existing note\nCancellation reason: Client unavailable'));
 test('blank or overly long reason blocked',()=>{assert.throws(()=>addCancellationNote('',' '));assert.throws(()=>addCancellationNote('','a'.repeat(501)))});
+
+test('never silently truncate earlier notes or reason',()=>assert.throws(()=>addCancellationNote('x'.repeat(1990),'Client unavailable')));
