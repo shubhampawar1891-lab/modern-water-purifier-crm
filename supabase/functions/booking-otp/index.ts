@@ -1,14 +1,21 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
-const allowedOrigin='https://modern-water-purifier-crm.vercel.app';
-const headers={'Access-Control-Allow-Origin':allowedOrigin,'Access-Control-Allow-Headers':'authorization, x-client-info, apikey, content-type','Access-Control-Allow-Methods':'POST, OPTIONS','Content-Type':'application/json','Cache-Control':'no-store'};
-const reply=(status:string,message?:string)=>new Response(JSON.stringify({status,message}),{headers});
+const allowedOrigins=new Set(['https://modern-water-purifier-crm.vercel.app','https://modern-water-purifier-crm.pages.dev']);
+function requestHeaders(origin:string|null){
+ const headers:Record<string,string>={'Access-Control-Allow-Headers':'authorization, x-client-info, apikey, content-type','Access-Control-Allow-Methods':'POST, OPTIONS','Content-Type':'application/json','Cache-Control':'no-store','Vary':'Origin'};
+ if(origin!==null&&allowedOrigins.has(origin))headers['Access-Control-Allow-Origin']=origin;
+ return headers;
+}
 const hmac=async(key:string,value:string)=>{
  const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(key),{name:'HMAC',hash:'SHA-256'},false,['sign']);
  return Array.from(new Uint8Array(await crypto.subtle.sign('HMAC',k,new TextEncoder().encode(value))),b=>b.toString(16).padStart(2,'0')).join('');
 };
 function generateCode(){const bytes=new Uint32Array(1);do{crypto.getRandomValues(bytes)}while(bytes[0]>=4294000000);return String(bytes[0]%1000000).padStart(6,'0')}
 Deno.serve(async(req)=>{
- if(req.method==='OPTIONS')return new Response(null,{headers});
+ const origin=req.headers.get('Origin');
+ const headers=requestHeaders(origin);
+ const reply=(status:string,message?:string,httpStatus=200)=>new Response(JSON.stringify({status,message}),{headers,status:httpStatus});
+ if(origin!==null&&!allowedOrigins.has(origin))return reply('error','Origin not allowed',403);
+ if(req.method==='OPTIONS')return new Response(null,{headers,status:204});
  if(req.method!=='POST')return reply('error','Invalid request');
  try{
  const token=req.headers.get('Authorization')?.match(/^Bearer (.+)$/i)?.[1];
