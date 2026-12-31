@@ -22,6 +22,7 @@ import TechnicianPanel from './TechnicianPanel.jsx';
 import CompletionAudit from './CompletionAudit.jsx';
 import BillPhotoPanel from './BillPhotoPanel.jsx';
 import PhotoBackupPanel from './PhotoBackupPanel.jsx';
+import BookingConfirmation from './BookingConfirmation.jsx';
 const supabase=createClient(
   import.meta.env.VITE_SUPABASE_URL,
   import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
@@ -1118,6 +1119,7 @@ export default function App(){
                     onEdit={()=>openForm('booking',b)}
                   />
                   <button type="button" className="primary" style={{marginTop:8,whiteSpace:'nowrap'}} disabled={busy} onClick={()=>openBillPhoto(b)}>Bill Photo / बिल प्रत</button>
+                  <div style={{marginTop:8}}><BookingConfirmation booking={b} customer={customerById(b.customer_id)} technician={technicianById(b.technician_id)} disabled={busy}/></div>
                 </td>
               </tr>
             ))}
@@ -1152,6 +1154,7 @@ export default function App(){
                   <Pencil size={17}/> Edit
                 </button>
                 <button type="button" style={{gridColumn:'1/-1',background:'#117b96',color:'#fff',borderColor:'#117b96'}} disabled={busy} onClick={()=>openBillPhoto(b)}><FileText size={17}/> Bill Photo / बिल प्रत</button>
+                <div style={{gridColumn:'1/-1'}}><BookingConfirmation booking={b} customer={customerById(b.customer_id)} technician={technicianById(b.technician_id)} disabled={busy}/></div>
               </div>
             </article>
           ))}

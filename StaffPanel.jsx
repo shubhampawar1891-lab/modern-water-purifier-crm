@@ -11,6 +11,7 @@ import {buildServiceReminders} from './serviceReminders.mjs';
 import BillPhotoPanel from './BillPhotoPanel.jsx';
 import BookingOtp from './BookingOtp.jsx';
 import TradePanel from './TradePanel.jsx';
+import BookingConfirmation from './BookingConfirmation.jsx';
 
 
 export function useCRMRole(supabase, session) {
@@ -1064,6 +1065,7 @@ export default function StaffPanel({
                       <button style={secondary} disabled={busy} onClick={()=>startBooking(b)}>Edit</button>
                     ) : <span>Locked</span>}
                     <button type="button" style={secondary} disabled={busy} onClick={()=>openBillPhoto(b)}>{b.service_status==='in_progress'?'Bill / Stock / Call Close':'Bill Photo / बिल प्रत'}</button>
+                    <BookingConfirmation booking={b} customer={findCustomer(b.customer_id)} technician={technicians.find(t=>String(t.id)===String(b.technician_id))} disabled={busy}/>
                     </div>
                   ])}
                 />
