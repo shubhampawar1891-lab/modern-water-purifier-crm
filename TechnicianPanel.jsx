@@ -223,10 +223,10 @@ export default function TechnicianPanel({
       <style>{css}</style>
 
       <header className="tech-header">
-        <div>
+        <div className="mwp-workspace-brand"><img className="mwp-brand-symbol" src="/brand-icon-192-v1.png" alt="Modern Water Purifier logo" width="48" height="48"/><div>
           <strong>MODERN WATER PURIFIER</strong>
           <p>Technician Workspace</p>
-        </div>
+        </div></div>
 
         <button
           className="tech-button tech-light"

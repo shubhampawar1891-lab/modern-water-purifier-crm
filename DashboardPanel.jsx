@@ -50,7 +50,7 @@ const cell = {
 
 function Card({ label, value, color = '#075985' }) {
   return (
-    <div style={box}>
+    <div className="mwp-smart-card" style={box}>
       <div style={{ color: '#475569', fontSize: 13 }}>
         {label}
       </div>
@@ -380,9 +380,9 @@ export default function DashboardPanel({ supabase }) {
   });
 
   return (
-    <section className="panel">
+    <section className="panel mwp-smart-dashboard">
 
-      <div style={{
+      <div className="mwp-smart-heading" style={{
         display: 'flex',
         justifyContent: 'space-between',
         alignItems: 'center',

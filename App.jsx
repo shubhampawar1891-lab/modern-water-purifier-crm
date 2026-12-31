@@ -1258,7 +1258,7 @@ if (session && !crmAccess.error &&
   if(!session)return(
     <div className="modalBg">
       <form className="modal" onSubmit={login}>
-        <h2>Modern Water Purifier</h2>
+        <div className="mwp-login-brand"><img src="/brand-logo-v1.jpg" alt="Modern Water Purifier logo" width="112" height="112"/><h2>Modern Water Purifier</h2></div>
         <p>Admin Login / लॉगिन</p>
 
         <label>Email
@@ -1289,7 +1289,7 @@ if (session && !crmAccess.error &&
       <aside className={'sidebar '+(mobile?'open':'')}>
 
         <div className="brand">
-          <div className="brandIcon"><Droplets/></div>
+          <img className="mwp-sidebar-logo" src="/brand-icon-192-v1.png" alt="Modern Water Purifier logo" width="52" height="52"/>
           <div>
             <b>MODERN</b>
             <span>WATER PURIFIER</span>
@@ -1334,11 +1334,11 @@ if (session && !crmAccess.error &&
             onClick={()=>setMobile(true)}>
             <Menu/>
           </button>
-          <div>Modern Water Purifier / {title?.[1]}</div>
-          <div className="avatar">M</div>
+          <div className="mwp-heading-brand"><img className="mwp-brand-symbol" src="/brand-icon-192-v1.png" alt="Modern Water Purifier logo" width="42" height="42"/><div><strong>Modern Water Purifier</strong><small>{title?.[1]}</small></div></div>
+          <div className="avatar mwp-role-pill">{crmAccess.role==='owner'?'OWNER':'MANAGER'}</div>
         </header>
 
-        <div className="content">
+        <div className={'content'+(page==='Dashboard'?' mwp-dashboard':'')}>
 
           <div className="welcome">
             <div>
@@ -1362,10 +1362,11 @@ if (session && !crmAccess.error &&
             </button>}
           </div>
 
-          <div className="notice">ⓘ {notice}</div>
+          <div className={'notice'+(notice==='Database Connected'?' mwp-db-connected':'')}>ⓘ {notice}</div>
 
           {page==='Dashboard'&&<>
 
+            <div className="mwp-overview-heading"><h2>Business Overview</h2><span>{new Intl.DateTimeFormat('en-IN',{day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Kolkata'}).format(new Date())}</span></div>
             <div className="stats">
               {[
                 [
@@ -1396,13 +1397,13 @@ if (session && !crmAccess.error &&
                     <small>{b}</small>
                     <strong>{c}</strong>
                   </div>
-                  <ArrowUpRight className="trend"/>
+                  
                 </div>
               ))}
             </div>
 
             <section className="panel">
-              <h2>Quick Actions</h2>
+              <h2>Quick Actions <small>दैनंदिन कामे</small></h2>
 
               <div className="quick">
                 <button onClick={()=>openForm('customer')}>

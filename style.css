@@ -94,3 +94,40 @@ textarea {
   .modal{max-height:calc(100dvh - 30px)!important;overflow-y:auto;max-width:100%;min-width:0}
   .menuBtn,.closeNav,.primary{min-height:44px}
 }
+
+/* Modern Water Purifier — original logo, responsive professional branding. */
+body{font-family:system-ui,-apple-system,'Segoe UI','Noto Sans Devanagari',sans-serif;background:#eef4f8}
+.mwp-brand-symbol,.mwp-sidebar-logo{display:block;object-fit:contain;background:white;border-radius:12px;flex:0 0 auto}
+.mwp-brand-symbol{border:1px solid #dce7ef}
+.mwp-sidebar-logo{box-shadow:0 2px 12px #071d3470}
+.sidebar{background:linear-gradient(180deg,#0d2942,#10243a 78%);border-right:1px solid #1b405f}
+.brand{gap:12px;padding:0 4px 27px}.brand b{letter-spacing:1.4px}.brand span{color:#c0d8e7;letter-spacing:1px;font-size:10px}
+.navItem{border-radius:10px;min-height:45px}.navItem.active{background:#1c4f73;box-shadow:inset 3px 0 #42c2e8}
+.topbar{min-height:68px;height:auto;gap:10px;padding-top:10px;padding-bottom:10px;background:#fff;border-bottom:1px solid #dbe6ed}
+.mwp-heading-brand{display:flex;gap:10px;align-items:center;min-width:0;flex:1}.mwp-heading-brand>div{min-width:0}
+.mwp-heading-brand strong,.mwp-heading-brand small{display:block;overflow-wrap:anywhere}
+.mwp-heading-brand strong{font-size:15px;color:#153650;font-weight:750;line-height:1.35}
+.mwp-heading-brand small{font-size:11px;color:#496780;margin-top:3px}
+.mwp-role-pill{border-radius:999px;padding:8px 12px;font-size:10px;letter-spacing:.6px;flex-shrink:0;background:#e8f5fa;color:#0e658a}
+.mwp-login-brand{text-align:center}.mwp-login-brand img{display:block;object-fit:contain;margin:0 auto 8px;border-radius:20px}.mwp-login-brand h2{margin:0;color:#153650;font-size:20px}
+.mwp-workspace-brand{display:flex;gap:12px;align-items:center;min-width:0}.mwp-workspace-brand>div{min-width:0;overflow-wrap:anywhere}
+.mwp-dashboard .welcome{background:linear-gradient(120deg,#10334e 0%,#075985 100%);border-radius:20px;padding:25px 26px;box-shadow:0 10px 24px #12375322;color:#fff;gap:20px}
+.mwp-dashboard .welcome h1{font-size:29px;line-height:1.25;color:#fff!important;margin:8px 0}
+.mwp-dashboard .welcome p{color:#dcebf5!important;line-height:1.55;font-size:14px;margin:8px 0 0}
+.mwp-dashboard .welcome .eyebrow{color:#83dafa;font-size:11px;letter-spacing:1.3px}
+.mwp-dashboard .welcome>.primary{display:flex;align-items:center;justify-content:center;gap:7px;background:#fff;color:#075985;border-radius:11px;box-shadow:0 4px 18px #0a304733;min-height:46px}
+.mwp-db-connected{background:#e8f6ed!important;border:1px solid #c5e8d1!important;color:#216b40!important;font-size:12px;font-weight:650}
+.mwp-overview-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:18px 0 12px;color:#153650}
+.mwp-overview-heading h2{font-size:17px;margin:0}.mwp-overview-heading span{font-size:12px;color:#496780}
+.mwp-dashboard .stats{gap:14px}
+.mwp-dashboard .stat{border:1px solid #dbe7ee;border-radius:16px;padding:18px;box-shadow:0 5px 18px #14334d09;align-items:flex-start;min-height:116px;gap:12px}
+.mwp-dashboard .stat>div{min-width:0}.mwp-dashboard .statIcon{background:#e6f4fa;color:#0779aa;border-radius:13px;padding:10px;flex-shrink:0}
+.mwp-dashboard .stat:nth-child(2) .statIcon{background:#edf1ff;color:#3457a1}.mwp-dashboard .stat:nth-child(3) .statIcon{background:#fff3dc;color:#a45e07}.mwp-dashboard .stat:nth-child(4) .statIcon{background:#e5f5ed;color:#248458}
+.mwp-dashboard .stat span{font-size:13px;font-weight:700;color:#183653}.mwp-dashboard .stat small{font-size:11px;color:#526b80!important;font-weight:500}.mwp-dashboard .stat strong{font-size:27px;font-weight:750;color:#153650!important;margin-top:6px}
+.mwp-dashboard .panel{border-radius:16px;border-color:#dbe7ee;box-shadow:0 5px 18px #14334d09}
+.mwp-dashboard .quick button{border-color:#dbe7ee;border-radius:12px;color:#0b4b72;font-size:14px;font-weight:700;min-height:68px;background:#f7fbfd}
+.mwp-dashboard .quick small{font-size:12px;color:#526b80!important;font-weight:500}
+.mwp-smart-dashboard .mwp-smart-card{background:#fff!important;border:1px solid #d9e7ef!important;box-shadow:0 3px 12px #173c5510}
+.mwp-smart-dashboard .mwp-smart-heading{padding:14px;border-radius:13px;background:#edf7fb}.mwp-smart-dashboard h3{font-weight:750;color:#173c55}
+@media(max-width:700px){.mwp-dashboard .welcome{padding:20px;margin-bottom:14px;gap:14px}.mwp-dashboard .welcome h1{font-size:26px}.mwp-dashboard .stats{gap:10px}.mwp-dashboard .stat{padding:13px;min-height:124px;gap:8px;flex-direction:column}.mwp-dashboard .statIcon{padding:8px}.mwp-dashboard .statIcon svg{width:19px;height:19px}.mwp-dashboard .stat span{font-size:12px}.mwp-dashboard .stat strong{font-size:23px}.mwp-dashboard .stat small{font-size:11px}.mwp-dashboard .quick button{padding:12px}.mwp-dashboard .panel{padding:14px}.mwp-heading-brand strong{font-size:13px}.mwp-heading-brand small{font-size:10px}.mwp-heading-brand .mwp-brand-symbol{width:35px;height:35px}.mwp-role-pill{font-size:9px;padding:6px 8px}.mwp-overview-heading span{font-size:11px}}
+@media(max-width:360px){.mwp-role-pill{display:none}.mwp-dashboard .quick button{font-size:12px}.mwp-dashboard .welcome{padding:16px}.mwp-dashboard .stats{gap:8px}.mwp-dashboard .stat{padding:10px}}

@@ -6,23 +6,23 @@
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#f2f6fa",
-  "theme_color": "#117b96",
+  "background_color": "#eef4f8",
+  "theme_color": "#075985",
   "icons": [
     {
-      "src": "/icon-192.png",
+      "src": "/brand-icon-192-v1.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/icon-512.png",
+      "src": "/brand-icon-512-v1.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/icon-512-maskable.png",
+      "src": "/brand-icon-512-maskable-v1.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

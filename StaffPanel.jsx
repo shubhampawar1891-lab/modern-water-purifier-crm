@@ -784,7 +784,8 @@ export default function StaffPanel({
         flexWrap: 'wrap'
       }}>
 
-        <div>
+        <div className="mwp-workspace-brand">
+        <img className="mwp-brand-symbol" src="/brand-icon-192-v1.png" alt="Modern Water Purifier logo" width="48" height="48"/><div>
           <strong style={{ fontSize: 19 }}>
             MODERN WATER PURIFIER
           </strong>
@@ -795,7 +796,7 @@ export default function StaffPanel({
           }}>
             Staff Workspace
           </div>
-        </div>
+        </div></div>
 
         <button
           style={secondary}
