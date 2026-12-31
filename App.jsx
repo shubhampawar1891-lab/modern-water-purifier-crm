@@ -23,6 +23,7 @@ import CompletionAudit from './CompletionAudit.jsx';
 import BillPhotoPanel from './BillPhotoPanel.jsx';
 import PhotoBackupPanel from './PhotoBackupPanel.jsx';
 import BookingConfirmation from './BookingConfirmation.jsx';
+import {addCancellationNote} from './bookingConfirmation.mjs';
 const supabase=createClient(
   import.meta.env.VITE_SUPABASE_URL,
   import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
@@ -216,7 +217,7 @@ function Field({
         </select>
 
       ):type==='textarea'?(
-        <textarea style={fieldStyle} rows={3}
+        <textarea style={fieldStyle} rows={3} required={required}
           value={value??''}
           onChange={e=>onChange(name,e.target.value)}/>
 
@@ -667,6 +668,7 @@ export default function App(){
     if(busy||!dialog)return;
 
     const payload={...form};
+    const cancellationReason=payload.cancellation_reason;delete payload.cancellation_reason;
     const kind=dialog.kind;
     const editing=dialog.mode==='edit';
 
@@ -717,6 +719,10 @@ export default function App(){
     }
 
     if(kind==='booking'){
+      if(payload.service_status==='cancelled'&&selected?.service_status!=='cancelled'){
+        try{payload.notes=addCancellationNote(payload.notes,cancellationReason)}
+        catch(error){alert(error.message);return}
+      }
 
       if(!payload.customer_id
         ||!payload.work_type
@@ -1927,6 +1933,7 @@ if (session && !crmAccess.error &&
               required:true
             })}
 
+            {form.service_status==='cancelled'&&selected?.service_status!=='cancelled'&&field('cancellation_reason','Cancellation reason / रद्द करण्याचे कारण',{type:'textarea',required:true})}
             {field('notes','कामाची माहिती / Notes',{
               type:'textarea'
             })}

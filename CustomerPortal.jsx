@@ -104,6 +104,36 @@ const serviceIssues=[
  ['routine','नियमित सर्व्हिस किंवा फिल्टर बदलणे / Routine service or filter change'],
  ['other','इतर समस्या / Other problem']
 ];
+
+function BookingChangeDemo({sample}){
+ const [kind,setKind]=useState(''),[reason,setReason]=useState(''),[date,setDate]=useState(''),[preview,setPreview]=useState(null);
+ const today=coverageToday();
+ const dateOK=/^\d{4}-\d{2}-\d{2}$/.test(date)&&!Number.isNaN(Date.parse(date))&&new Date(date).toISOString().slice(0,10)===date&&date>=today;
+ const canPreview=Boolean(kind&&reason.trim()&&(kind==='cancel'||dateOK));
+ function start(next){setKind(next);setReason('');setDate('');setPreview(null)}
+ const fieldStyle={width:'100%',minWidth:0,padding:12,border:'1px solid #cad7e2',borderRadius:10,background:'#fff',color:'#17263b',font:'inherit',fontSize:16};
+ return <div style={{marginTop:18,borderTop:'1px solid #dce6ee',paddingTop:16}}>
+ <h3 style={{margin:'0 0 8px',fontSize:17}}>Booking बदल / Cancel or reschedule (Demo)</h3>
+ <p className="cp-muted">कारण लिहून विनंती करा. ऑफिस मंजुरीनंतरच बुकिंग बदलेल.</p>
+ <div style={{display:'flex',flexWrap:'wrap',gap:8}}>
+ <button className="cp-preview" type="button" onClick={()=>start('cancel')}>Cancel Booking / बुकिंग रद्द करा</button>
+ <button className="cp-preview" type="button" onClick={()=>start('reschedule')}>Reschedule / तारीख बदला</button>
+ </div>
+ {kind&&<form className="cp-form" style={{marginTop:14}} onSubmit={e=>{e.preventDefault();if(canPreview){setPreview({kind,reason:reason.trim(),date});setKind('')}}}>
+  <label>कारण / Reason (Required)<textarea required value={reason} rows={3} maxLength={500} style={fieldStyle} onChange={e=>setReason(e.target.value)} placeholder="कारण लिहा"/></label>
+  {kind==='reschedule'&&<label>नवीन सोयीची तारीख / New preferred date<input required type="date" min={today} value={date} onChange={e=>setDate(e.target.value)}/></label>}
+  <button type="submit" className="cp-primary" disabled={!canPreview}>विनंतीचा नमुना / Preview request</button>
+  <button type="button" className="cp-back" onClick={()=>setKind('')}>Back</button>
+ </form>}
+ {preview&&<div role="status" className="cp-status" style={{display:'block'}}>
+ <b>{preview.kind==='cancel'?'Cancellation Requested (Demo)':'Reschedule Requested (Demo)'}</b>
+ <p>Booking: {sample.issue}</p><p style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>Reason: {preview.reason}</p>
+ {preview.kind==='reschedule'&&<p>New preferred date: {dt(preview.date)}</p>}
+ <p>Office approval pending. No real booking was changed or request sent.</p>
+ </div>}
+ </div>;
+}
+
 function BookingRequestDemo(){
  const [open,setOpen]=useState(false),[issue,setIssue]=useState(''),[details,setDetails]=useState(''),[preferredDate,setPreferredDate]=useState(''),[sample,setSample]=useState(null);
  const today=coverageToday(),selected=serviceIssues.find(([key])=>key===issue);
@@ -137,6 +167,7 @@ function BookingRequestDemo(){
     <div style={{gridColumn:'1/-1'}}><small>सोयीची तारीख / Preferred date</small><b>{sample.preferredDate?dt(sample.preferredDate):'Madam फोन करून ठरवेल / Office to confirm'}</b></div>
    </div>
    <p className="cp-muted">तारीख ऑफिसकडून निश्चित झाल्यावर Technician assign केला जाईल.</p>
+   <BookingChangeDemo sample={sample}/>
    <button className="cp-preview" type="button" onClick={reset}>नवीन नमुना / Try another</button>
   </div>}
  </section>;

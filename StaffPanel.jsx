@@ -12,6 +12,7 @@ import BillPhotoPanel from './BillPhotoPanel.jsx';
 import BookingOtp from './BookingOtp.jsx';
 import TradePanel from './TradePanel.jsx';
 import BookingConfirmation from './BookingConfirmation.jsx';
+import {addCancellationNote} from './bookingConfirmation.mjs';
 
 
 export function useCRMRole(supabase, session) {
@@ -589,11 +590,15 @@ export default function StaffPanel({
 
       } else if (form.kind === 'booking') {
 
+        const {cancellation_reason,...bookingData}=v;
+        const originalBooking=data?.bookings?.find(b=>String(b.id)===String(form.id));
+        if(bookingData.service_status==='cancelled'&&originalBooking?.service_status!=='cancelled')
+          bookingData.notes=addCancellationNote(bookingData.notes,cancellation_reason);
         const { error } = await supabase.rpc(
           'crm_staff_save_booking',
           {
             p_booking_id: form.id,
-            p_data: v,
+            p_data: bookingData,
             p_request_id: form.requestId
           }
         );
@@ -1417,6 +1422,7 @@ export default function StaffPanel({
                             change={v => patch('service_status',v)}
                           />
 
+                          {form.values.service_status==='cancelled'&&<Field label="Cancellation reason / रद्द करण्याचे कारण" type="textarea" required value={form.values.cancellation_reason||''} change={v=>patch('cancellation_reason',v)}/>}
                           <Field
                             label="Service Charge (₹)"
                             type="number"
