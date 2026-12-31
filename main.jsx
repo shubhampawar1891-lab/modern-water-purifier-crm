@@ -1,6 +1,7 @@
 import React from 'react';
 import {createRoot} from 'react-dom/client';
 import './style.css';
+import {isRecoveryLocation} from './passwordRecovery.mjs';
 
 const root=createRoot(document.getElementById('root'));
 function StartupMessage({title,details}){
@@ -13,6 +14,14 @@ class AppBoundary extends React.Component{
 }
 async function start(){
  try{
+  if(isRecoveryLocation(window.location)){
+   if(!import.meta.env.VITE_SUPABASE_URL?.trim()||!import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim()){
+    root.render(<StartupMessage title="Database configuration missing" details="CRM administrator शी संपर्क साधा."/>);return;
+   }
+   const {default:PasswordRecovery}=await import('./PasswordRecovery.jsx');
+   root.render(<React.StrictMode><AppBoundary><PasswordRecovery/></AppBoundary></React.StrictMode>);
+   return;
+  }
   const isCustomerPortal=new URLSearchParams(window.location.search).get('portal')==='customer';
   if(isCustomerPortal){
    const {default:CustomerPortal}=await import('./CustomerPortal.jsx');
