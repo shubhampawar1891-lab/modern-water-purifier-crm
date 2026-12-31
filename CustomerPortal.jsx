@@ -92,6 +92,56 @@ export function CustomerServiceDetails({services=[]}){
  </div></article>)}</section>;
 }
 
+
+// Preview only: no database writes, customer identification, or SMS calls.
+const serviceIssues=[
+ ['no_water','पाणी येत नाही / No water'],
+ ['low_flow','पाणी कमी येते / Low water flow'],
+ ['leak','पाणी गळते / Water leakage'],
+ ['taste','पाण्याला वास किंवा चव / Taste or smell'],
+ ['power','मशीन चालू होत नाही / Not powering on'],
+ ['noise','मशीनचा आवाज / Unusual noise'],
+ ['routine','नियमित सर्व्हिस किंवा फिल्टर बदलणे / Routine service or filter change'],
+ ['other','इतर समस्या / Other problem']
+];
+function BookingRequestDemo(){
+ const [open,setOpen]=useState(false),[issue,setIssue]=useState(''),[details,setDetails]=useState(''),[preferredDate,setPreferredDate]=useState(''),[sample,setSample]=useState(null);
+ const today=coverageToday(),selected=serviceIssues.find(([key])=>key===issue);
+ const validDate=!preferredDate||(/^\d{4}-\d{2}-\d{2}$/.test(preferredDate)&&!Number.isNaN(Date.parse(preferredDate))&&new Date(preferredDate).toISOString().slice(0,10)===preferredDate&&preferredDate>=today);
+ const canPreview=Boolean(selected)&&validDate&&(issue!=='other'||details.trim().length>0);
+ const fieldStyle={width:'100%',minWidth:0,padding:'12px',border:'1px solid #cad7e2',borderRadius:10,background:'#fff',color:'#17263b',font:'inherit',fontSize:16,fontWeight:400};
+ function submit(e){
+  e.preventDefault();if(!canPreview)return;
+  setSample({issue:selected[1],details:details.trim(),preferredDate});setOpen(false);
+ }
+ function reset(){setIssue('');setDetails('');setPreferredDate('');setSample(null);setOpen(true)}
+ return <section className="cp-card" aria-label="Book service preview">
+  <h2><CalendarDays size={20}/> नवीन सर्व्हिस / Book service</h2>
+  <p className="cp-muted">नमुना विनंती. SMS पडताळणी सुरू झाल्यावरच खऱ्या CRM मध्ये बुकिंग जाईल.</p>
+  {!open&&!sample&&<button type="button" className="cp-primary" onClick={()=>setOpen(true)}>सर्व्हिस बुक करा / Book service (Demo)</button>}
+  {open&&<form className="cp-form" onSubmit={submit}>
+   <label>मशीनची समस्या / Select problem<select value={issue} onChange={e=>setIssue(e.target.value)} required style={fieldStyle}><option value="">समस्या निवडा / Choose problem</option>{serviceIssues.map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
+   <label>{issue==='other'?'समस्या लिहा / Describe problem (Required)':'अधिक माहिती / Problem details (Optional)'}<textarea value={details} onChange={e=>setDetails(e.target.value)} required={issue==='other'} maxLength={500} rows={3} placeholder="उदा. मशीनमधून पाणी गळत आहे" style={{...fieldStyle,resize:'vertical'}}/><small className="cp-muted">{details.length}/500</small></label>
+   <label>सोयीची तारीख / Preferred service date (Optional)<input type="date" min={today} value={preferredDate} onChange={e=>setPreferredDate(e.target.value)}/></label>
+   {!validDate&&<p role="alert" style={{color:'#a42636'}}>आजची किंवा पुढील तारीख निवडा.</p>}
+   <button className="cp-primary" type="submit" disabled={!canPreview}>विनंतीचा नमुना पहा / Preview request</button>
+   <button className="cp-back" type="button" onClick={()=>setOpen(false)}>रद्द करा / Cancel</button>
+  </form>}
+  {sample&&!open&&<div role="status" aria-live="polite">
+   <div className="cp-status"><CheckCircle2 size={19}/><span>नमुना तयार! कोणतीही खरी बुकिंग जतन किंवा पाठवलेली नाही.</span></div>
+   <h3 style={{fontSize:17,marginTop:20}}>Madam च्या CRM मध्ये असे दिसेल (Demo)</h3>
+   <div className="cp-grid" style={{marginTop:12}}>
+    <div><small>New Booking / Status</small><b>Pending</b></div><div><small>Source</small><b>Customer QR</b></div>
+    <div style={{gridColumn:'1/-1'}}><small>मशीनची समस्या / Problem</small><b>{sample.issue}</b></div>
+    <div style={{gridColumn:'1/-1'}}><small>अधिक माहिती / Details</small><b style={{whiteSpace:'pre-wrap'}}>{sample.details||'—'}</b></div>
+    <div style={{gridColumn:'1/-1'}}><small>सोयीची तारीख / Preferred date</small><b>{sample.preferredDate?dt(sample.preferredDate):'Madam फोन करून ठरवेल / Office to confirm'}</b></div>
+   </div>
+   <p className="cp-muted">तारीख ऑफिसकडून निश्चित झाल्यावर Technician assign केला जाईल.</p>
+   <button className="cp-preview" type="button" onClick={reset}>नवीन नमुना / Try another</button>
+  </div>}
+ </section>;
+}
+
 export default function CustomerPortal(){
  const [name,setName]=useState(''),[phone,setPhone]=useState(''),[preview,setPreview]=useState(false),[notice,setNotice]=useState(false);
  const [demoKind,setDemoKind]=useState('newMachine');
@@ -111,9 +161,10 @@ export default function CustomerPortal(){
   </section><button type="button" className="cp-preview" onClick={()=>{setName('');setPhone('');setNotice(false);setPreview(true)}}>ग्राहकाला काय दिसेल? / View sample <ChevronRight size={18}/></button>
   </>:<><button className="cp-back" onClick={()=>setPreview(false)}><ArrowLeft size={17}/> लॉगिनकडे परत / Back</button><div className="cp-demo">नमुना माहिती / Demo only — खरा ग्राहक डेटा नाही</div><div className="cp-intro"><h1>माझे वॉटर प्युरिफायर</h1><p>Sample customer</p></div><section className="cp-card cp-form"><label>ग्राहक प्रकार (नमुना) / Demo scenario<select value={demoKind} onChange={e=>setDemoKind(e.target.value)} style={{width:"100%",padding:12,border:"1px solid #cad7e2",borderRadius:10,background:"#fff",color:"#17263b",font:"inherit"}}>{Object.entries(demoProfiles).map(([k,d])=><option key={k} value={k}>{d.label}</option>)}</select></label></section>
    <section className="cp-card"><div className="cp-heading"><span className="cp-symbol"><Droplets size={24}/></span><div><h2>RO Water Purifier</h2><p>Sample model · MH-001</p></div></div><div className="cp-grid">{demoCustomer.installation_date&&<div><small>Installation / इंस्टॉलेशन</small><b>{dt(demoCustomer.installation_date)}</b></div>}<div><small>Next service / पुढील सर्व्हिस</small><b>{dt(demoCustomer.next_service_date)}</b></div></div></section>
+   <BookingRequestDemo key={demoKind}/>
    <CustomerCoverage customer={demoCustomer}/>
    <CustomerServiceDetails services={demoCustomer.services}/>
-   <section className="cp-card"><h2>नवीन सर्व्हिस / Book service</h2><button type="button" className="cp-primary" disabled>Booking — SMS जोडल्यावर उपलब्ध</button></section>
+   
   </>}
   <footer>© {new Date().getFullYear()} Modern Water Purifier</footer>
   </main></div>;
