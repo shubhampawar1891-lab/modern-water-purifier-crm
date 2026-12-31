@@ -1,12 +1,25 @@
-import React from 'react';
+import React,{useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import App from './App.jsx';
-import InstallApp from './InstallApp.jsx';
-import './style.css';
-import CustomerPortal from './CustomerPortal.jsx';
-const isCustomerPortal=new URLSearchParams(window.location.search).get('portal')==='customer';
-createRoot(document.getElementById('root')).render(<React.StrictMode>{isCustomerPortal?<CustomerPortal/>:<><InstallApp/><App/></>}</React.StrictMode>);
-if(import.meta.env.PROD&&'serviceWorker' in navigator){
- const register=()=>navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'}).catch(()=>{});
- if(document.readyState==='complete')register();else window.addEventListener('load',register,{once:true});
-}
+import {createClient} from '@supabase/supabase-js';
+import {inspectPurchaseFile,savePurchaseOriginal,downloadPurchaseOriginal,listPurchaseOriginals} from './purchaseOriginal.mjs';
+// Explicitly bound to the isolated test project. This is a public client publishable key, never a service-role key.
+const url="https://yyojvwbqgczqflhbvnrt.supabase.co";
+const key="sb_publishable_Sw3rhwosy10o8yDcSWImrA_WPQNpY0a";
+const client=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
+const anonymous=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:'mwp-test-anon'}});
+const DOC='00000000-0000-4000-8000-000000000001';
+function testPDF(){const stream='BT /F1 18 Tf 40 750 Td (TEST ONLY - MWP Purchase 600 INR) Tj ET';
+const objs=['<< /Type /Catalog /Pages 2 0 R >>','<< /Type /Pages /Kids [3 0 R] /Count 1 >>','<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>','<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>','<< /Length '+stream.length+' >>\\nstream\\n'+stream+'\\nendstream'];let data='%PDF-1.4\\n',offsets=[0];objs.forEach((v,i)=>{offsets.push(data.length);data+=(i+1)+' 0 obj\\n'+v+'\\nendobj\\n'});const start=data.length;data+='xref\\n0 '+offsets.length+'\\n0000000000 65535 f \\n'+offsets.slice(1).map(o=>String(o).padStart(10,'0')+' 00000 n \\n').join('')+'trailer\\n<< /Size '+offsets.length+' /Root 1 0 R >>\\nstartxref\\n'+start+'\\n%%EOF\\n';return new File([data],'test-purchase.pdf',{type:'application/pdf'})}
+function photo(type){return new Promise((resolve,reject)=>{const c=document.createElement('canvas');c.width=200;c.height=100;const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,200,100);ctx.fillStyle='#147d9a';ctx.font='16px sans-serif';ctx.fillText('MWP TEST ONLY',12,50);c.toBlob(b=>b?resolve(new File([b],type==='image/png'?'test.png':'test.jpg',{type})):reject(Error('Cannot render test image')),type,.9);})}
+function Test(){const [password,setPassword]=useState(''),[busy,setBusy]=useState(false),[lines,setLines]=useState([]),[done,setDone]=useState(false);async function run(e){e.preventDefault();setBusy(true);setLines([]);setDone(false);
+const add=t=>setLines(x=>[...x,t]);const ok=(v,t)=>{if(!v)throw Error(t);add('PASS: '+t)};
+try{const {data,error}=await client.auth.signInWithPassword({email:'mwp-test-owner@example.com',password});setPassword('');if(error)throw Error('Test login failed: '+error.message);ok(!!data.user,'Test owner login');
+const files=[testPDF(),await photo('image/png'),await photo('image/jpeg')];
+for(const file of files){const info=await inspectPurchaseFile(file);const result=await savePurchaseOriginal(client,DOC,file,info.hash);ok(result.hash===info.hash,file.name+' upload and checksum');const again=await savePurchaseOriginal(client,DOC,file,info.hash);ok(again.path===result.path,file.name+' retry same path');const restored=await downloadPurchaseOriginal(client,DOC,info.name);ok((await inspectPurchaseFile(restored)).hash===info.hash,file.name+' download exact bytes');}
+const listed=await listPurchaseOriginals(client,DOC);ok(listed.length>=3,'Originals visible to owner');
+const denied=await anonymous.storage.from('crm-purchase-bills').download(DOC+'/'+(await inspectPurchaseFile(files[0])).name);ok(!!denied.error,'Anonymous download blocked');
+const anonUpload=await anonymous.storage.from('crm-purchase-bills').upload(DOC+'/'+(await inspectPurchaseFile(files[0])).name,files[0],{upsert:false});ok(!!anonUpload.error,'Anonymous upload blocked');
+const badDoc=await client.storage.from('crm-purchase-bills').upload('00000000-0000-4000-8000-000000000099/'+(await inspectPurchaseFile(files[0])).name,files[0],{upsert:false});ok(!!badDoc.error,'Unknown document upload blocked');
+setDone(true);add('ALL TESTS PASSED');}catch(e){add('FAIL: '+e.message);}finally{await client.auth.signOut({scope:'local'});setBusy(false);}}
+return <main style={{maxWidth:520,margin:'24px auto',padding:20,fontFamily:'system-ui',color:'#17344b'}}><h1>MWP – PDF Test</h1><p>स्वतंत्र Test Database. खरा CRM, ग्राहक किंवा स्टॉक यामध्ये कोणताही बदल नाही.</p><form onSubmit={run}><label>Test Email<input style={{display:'block',width:'100%',padding:10,fontSize:16,boxSizing:'border-box',margin:'6px 0 14px'}} value="mwp-test-owner@example.com" readOnly/></label><label>Test Password<input style={{display:'block',width:'100%',padding:10,fontSize:16,boxSizing:'border-box',margin:'6px 0 14px'}} required type="password" value={password} autoComplete="current-password" onChange={e=>setPassword(e.target.value)}/></label><button disabled={busy} style={{background:'#147d9a',color:'white',border:0,borderRadius:10,padding:'14px 20px',fontSize:17,width:'100%'}}>{busy?'Testing...':'Run Safe PDF Test'}</button></form><section aria-live="polite">{lines.map((x,i)=><p style={{color:x.startsWith('FAIL')?'#b91c1c':'#16704a',overflowWrap:'anywhere'}} key={i}>{x}</p>)}</section>{done&&<h2 style={{color:'#16704a'}}>✅ सर्व चाचण्या PASS</h2>}</main>;}
+createRoot(document.getElementById('root')).render(<Test/>);
