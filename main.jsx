@@ -1,6 +1,7 @@
 import React from 'react';
 import {createRoot} from 'react-dom/client';
 import './style.css';
+import {isCustomerPortalLocation,isPublicServiceOrigin} from './portalRoutes.mjs';
 
 const root=createRoot(document.getElementById('root'));
 function StartupMessage({title,details}){
@@ -13,10 +14,10 @@ class AppBoundary extends React.Component{
 }
 async function start(){
  try{
-  const isCustomerPortal=new URLSearchParams(window.location.search).get('portal')==='customer';
+  const isCustomerPortal=isCustomerPortalLocation(window.location);
   if(isCustomerPortal){
    const {default:CustomerPortal}=await import('./CustomerPortal.jsx');
-   root.render(<React.StrictMode><AppBoundary><CustomerPortal/></AppBoundary></React.StrictMode>);
+   root.render(<React.StrictMode><AppBoundary><CustomerPortal publicService={isPublicServiceOrigin(window.location)}/></AppBoundary></React.StrictMode>);
    return;
   }
   const missing=[];
