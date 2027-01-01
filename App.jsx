@@ -12,6 +12,7 @@ import AMCPanel from './AMCPanel.jsx';
 import ServiceRulesPanel,{fetchRules,addMonths} from './ServiceRules.jsx';
 import ReminderSettingsPanel from './ReminderSettings.jsx';
 import CustomerDataIO from './CustomerDataIO.jsx';
+import ServiceCardImport from './ServiceCardImport.jsx';
 import UserAccessPanel from './UserAccessPanel.jsx';
 import PaymentsPanel from './PaymentsPanel.jsx';
 import BillingPanel from './BillingPanel.jsx';
@@ -1469,6 +1470,7 @@ if (session && !crmAccess.error &&
                 </button>
               </div>
 
+              <ServiceCardImport supabase={supabase} role={crmAccess.role} customers={customers} onImported={async()=>setCustomers(await loadRows('customers'))}/>
               <div className="search">
                 <Search size={17}/>
                 <input

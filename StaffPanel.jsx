@@ -9,6 +9,7 @@ import {fetchRules,addMonths} from './ServiceRules.jsx';
 import {fetchReminderSettings} from './ReminderSettings.jsx';
 import {buildServiceReminders} from './serviceReminders.mjs';
 import BillPhotoPanel from './BillPhotoPanel.jsx';
+import ServiceCardImport from './ServiceCardImport.jsx';
 import BookingOtp from './BookingOtp.jsx';
 import TradePanel from './TradePanel.jsx';
 import BookingConfirmation from './BookingConfirmation.jsx';
@@ -1023,6 +1024,8 @@ export default function StaffPanel({
                 >
                   + New Customer
                 </button>
+
+                <ServiceCardImport supabase={supabase} role="staff" customers={customers}/>
 
                 <Table resetKey={query}
                   headers={[

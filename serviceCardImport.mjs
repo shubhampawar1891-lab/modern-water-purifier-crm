@@ -1,0 +1,78 @@
+// Local review helpers. OCR is only a suggestion; nothing is persisted until reviewed.
+export const CARD_BUCKET='crm-service-card-photos';
+export const CARD_MAX_BYTES=5*1024*1024;
+export const CARD_TYPES=['','New Machine','AMC','One-time Work'];
+const text=(v,max=300)=>String(v??'').trim().slice(0,max);
+const ISO=/^\d{4}-\d{2}-\d{2}$/;
+export function cardDate(value){
+ const s=text(value,30); if(!s)return '';
+ let d=s;const m=s.match(/^(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{2}|\d{4})$/);
+ if(m){const year=m[3].length===2?'20'+m[3]:m[3];d=`${year}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`;}
+ if(!ISO.test(d)||d<'1900-01-01'||d>'2100-12-31')return '';
+ const dt=new Date(d+'T00:00:00Z');return Number.isFinite(+dt)&&dt.toISOString().slice(0,10)===d?d:'';
+}
+export function cardPhone(v){let s=String(v??'').replace(/[\s()+.\-]/g,'');if(/^91\d{10}$/.test(s))s=s.slice(2);if(/^0\d{10}$/.test(s))s=s.slice(1);return /^[6-9]\d{9}$/.test(s)?s:'';}
+export function blankCard(){return{name:'',phone:'',alternate:'',address:'',area:'',model:'',installation:'',customerType:'',note:'',coverage:[],visits:[]};}
+export const blankCoverage=()=>({type:'',start:'',end:'',charged:''});
+export const blankVisit=()=>({date:'',kind:'',work:'',parts:'',charged:''});
+const STOP=/^(MOBILE|PHONE|WARRANTY|CONTRACT|CUSTOMER CODE|MODEL|DATE OF INSTALLATION|VISIT DATE|SERVICE INCLUDES|SERVICE CARD|HEL[P]? LINE)/i;
+const DATES=/\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}[/.\-]\d{1,2}[/.\-](?:\d{4}|\d{2}))\b/g;
+const linesOf=s=>String(s??'').replace(/\r/g,'').split('\n').map(x=>x.replace(/\s+/g,' ').trim()).filter(Boolean);
+function findValue(lines,re,stop=STOP){const i=lines.findIndex(l=>re.test(l));if(i<0)return '';const end=lines[i].replace(re,'').replace(/^[:\s-]+/,'').trim();if(end&&!stop.test(end))return end;return lines[i+1]&&!stop.test(lines[i+1])?lines[i+1]:'';}
+function dateMatches(s){return (s.match(DATES)||[]).map(cardDate).filter(Boolean);}
+function phoneCandidates(s){return [...new Set((s.match(/(?:\+?91[\s.-]?)?[6-9]\d{4}[\s.-]?\d{5}/g)||[]).map(cardPhone).filter(Boolean))];}
+export function parseServiceCardOCR(raw){
+ const lines=linesOf(raw);const out=blankCard();
+ const n=lines.findIndex(l=>/CUSTOMER\s+NAME\s*(?:&|AND)?\s*ADDRESS/i.test(l));
+ if(n>=0){const rest=lines[n].replace(/^.*?CUSTOMER\s+NAME\s*(?:&|AND)?\s*ADDRESS\s*[:\-]?\s*/i,'');let block=[];if(rest&&!STOP.test(rest))block.push(rest);for(let j=n+1;j<Math.min(lines.length,n+5)&&!STOP.test(lines[j]);j++)block.push(lines[j]);out.name=text(block[0]);out.address=text(block.slice(1).join(', '),500);}
+ // Only extract phones in the customer MOBILE field, not the business helpline.
+ const m=lines.findIndex(l=>/^MOBILE\b/i.test(l));
+ if(m>=0){const candidates=phoneCandidates(lines[m]+' '+(lines[m+1]&&!STOP.test(lines[m+1])?lines[m+1]:''));out.phone=candidates[0]||'';out.alternate=candidates[1]||'';}
+ out.model=text(findValue(lines,/^MODEL\s*[:\-]?\s*/i),100);
+ const install=findValue(lines,/^DATE\s+OF\s+INSTALLATION\s*[:\-]?\s*/i);
+ out.installation=dateMatches(install)[0]||'';
+ for(const line of lines){
+   const dates=dateMatches(line);
+   if(dates.length===2&&/\b(WARRANTY|AMC|CONTRACT)\b/i.test(line)&&!/\b(VISIT|WORK|SERVICE)\b/i.test(line))out.coverage.push({type:/\bAMC\b/i.test(line)?'AMC':/\bWARRANTY\b/i.test(line)?'Warranty':'',start:dates[0],end:dates[1],charged:''});
+   if(dates.length===1&&/^\d/.test(line)&&/\b(service|installation|machine|filter|contract|amc|change|repair|visit)\b/i.test(line))out.visits.push({date:dates[0],kind:'',work:text(line.replace(DATES,'').trim(),500),parts:'',charged:''});
+ }
+ out.coverage=out.coverage.slice(0,12);out.visits=out.visits.slice(0,30);
+ return out;
+}
+function moneyString(v){const s=String(v??'').trim();return s===''?'':/^(?:0|[1-9]\d{0,6})(?:\.\d{1,2})?$/.test(s)?s:null;}
+export function reviewCard(input){
+ const errors=[],clean=blankCard();
+ for(const [k,len] of Object.entries({name:180,address:500,area:100,model:120,note:1000})){let s=String(input?.[k]??'').trim();if(s.length>len)errors.push(`${k}: maximum ${len} characters`);clean[k]=s;}
+ if(!clean.name)errors.push('Customer name required');
+ clean.phone=cardPhone(input?.phone);if(!clean.phone)errors.push('Valid primary Indian mobile required');
+ clean.alternate=input?.alternate?cardPhone(input.alternate):'';if(input?.alternate&&!clean.alternate)errors.push('Invalid alternate phone');if(clean.alternate&&clean.alternate===clean.phone)errors.push('Primary and alternate phone identical');
+ clean.customerType=text(input?.customerType,30);if(!CARD_TYPES.includes(clean.customerType))errors.push('Choose a valid customer type');
+ clean.installation=cardDate(input?.installation);if(input?.installation&&!clean.installation)errors.push('Invalid installation date');if(clean.customerType==='New Machine'&&!clean.installation)errors.push('Installation date required for New Machine');
+ if(!Array.isArray(input?.coverage)||input.coverage.length>12)errors.push('Maximum 12 coverage rows');
+ for(const [i,r] of (Array.isArray(input?.coverage)?input.coverage:[]).entries()){
+  const c={type:text(r.type,30),start:cardDate(r.start),end:cardDate(r.end),charged:moneyString(r.charged)};
+  if(!['AMC','Warranty'].includes(c.type)||!c.start||!c.end||c.start>c.end||c.charged===null)errors.push(`Coverage ${i+1}: choose type, dates and optional written amount`);
+  clean.coverage.push(c);
+ }
+ if(!Array.isArray(input?.visits)||input.visits.length>30)errors.push('Maximum 30 service history rows');
+ for(const [i,r] of (Array.isArray(input?.visits)?input.visits:[]).entries()){
+  const v={date:cardDate(r.date),kind:text(r.kind,40),work:String(r.work??'').trim(),parts:String(r.parts??'').trim(),charged:moneyString(r.charged)};
+  if(!v.date||!['Installation','Free Service','One-time Service','AMC Contract','Other'].includes(v.kind)||!v.work||v.work.length>500||v.parts.length>200||v.charged===null)errors.push(`Visit ${i+1}: date, kind and work required; check amount`);
+  clean.visits.push(v);
+ }
+ return {ok:errors.length===0,errors,data:clean};
+}
+export function cardMime(bytes){const a=new Uint8Array(bytes);if(a[0]===0xff&&a[1]===0xd8&&a[2]===0xff)return 'image/jpeg';if(a.length>=8&&[137,80,78,71,13,10,26,10].every((x,i)=>a[i]===x))return 'image/png';return '';}
+export async function readCardFile(file){if(!file||!file.size||file.size>CARD_MAX_BYTES)throw Error('JPG/PNG फोटो 5 MB पेक्षा लहान असावा.');const bytes=await file.arrayBuffer();const mime=cardMime(bytes);if(!mime)throw Error('JPG किंवा PNG फोटो निवडा.');const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');return {file,hash,mime};}
+export function cardPath(id,mime){if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id))throw Error('Invalid card identifier');if(!['image/jpeg','image/png'].includes(mime))throw Error('Invalid card type');return `${id}/original.${mime==='image/png'?'png':'jpg'}`;}
+export async function readCardOCR(file,rotation=0,progress=()=>{}){
+ const url=URL.createObjectURL(file);let worker,canvas;
+ try{
+  const image=await new Promise((ok,fail)=>{const el=new Image();el.onload=()=>ok(el);el.onerror=()=>fail(Error('फोटो उघडता आला नाही.'));el.src=url;});
+  const scale=Math.min(1,2400/Math.max(image.naturalWidth,image.naturalHeight));const w=Math.round(image.naturalWidth*scale),h=Math.round(image.naturalHeight*scale);if(!w||!h)throw Error('Invalid image');
+  canvas=document.createElement('canvas');const turn=((rotation%360)+360)%360;canvas.width=turn%180?h:w;canvas.height=turn%180?w:h;const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.translate(canvas.width/2,canvas.height/2);ctx.rotate(turn*Math.PI/180);ctx.drawImage(image,-w/2,-h/2,w,h);
+  const {createWorker}=await import('tesseract.js');const base=new URL('/ocr/',window.location.origin).href.replace(/\/$/,'');worker=await createWorker('eng',1,{workerPath:base+'/worker.min.js',corePath:base,langPath:base,workerBlobURL:false,logger:m=>progress(`OCR: ${m.status} ${Math.round((m.progress||0)*100)}%`)});
+  await worker.setParameters({tessedit_pageseg_mode:'11',preserve_interword_spaces:'1'});
+  const {data}=await worker.recognize(canvas);return {text:String(data.text||'').slice(0,20000),confidence:Number.isFinite(data.confidence)?Math.round(data.confidence):null};
+ }finally{URL.revokeObjectURL(url);if(worker)await worker.terminate();if(canvas)canvas.width=canvas.height=0;}
+}
