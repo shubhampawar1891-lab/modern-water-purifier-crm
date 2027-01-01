@@ -1,6 +1,6 @@
 import React,{useState,useEffect,useRef} from 'react';
 import {createClient} from '@supabase/supabase-js';
-import {recoveryTokens,establishRecoverySession,changeRecoveredPassword,passwordProblem,verifyRecoveryCode,resetRedirect,PRODUCTION_ORIGIN,INVALID_LINK} from './passwordRecovery.mjs';
+import {recoveryTokens,establishRecoverySession,changeRecoveredPassword,passwordProblem,verifyRecoveryCode,isRecoveryCode,RECOVERY_CODE_MAX,resetRedirect,PRODUCTION_ORIGIN,INVALID_LINK} from './passwordRecovery.mjs';
 
 // Memory-only isolated session. Never load the CRM user session or its data here.
 function initialize(){
@@ -51,10 +51,10 @@ export default function PasswordRecovery(){
  {phase==='loading'&&<p role="status">Reset तपासत आहोत...</p>}
  {phase==='invalid'&&<p role="alert">{INVALID_LINK}</p>}
  {phase==='code'&&<form onSubmit={verify}>
- <p>Forgot Password मधून आलेला ६ अंकी email code टाका.</p>
+ <p>Forgot Password मधून आलेला पूर्ण email code (६–१० अंक) टाका.</p>
  <label>Email<input type="email" autoComplete="email" required value={recoveryEmail} onChange={e=>setRecoveryEmail(e.target.value)}/></label>
- <label>Email code<input type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required value={code} onChange={e=>setCode(e.target.value.replace(/\D/g,'').slice(0,6))}/></label>
- <button type="submit" className="primary" disabled={busy||code.length!==6}>{busy?'Verifying...':'Verify Email Code'}</button>
+ <label>Email code<input type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6,10}" maxLength={RECOVERY_CODE_MAX} required value={code} onChange={e=>setCode(e.target.value.replace(/\D/g,'').slice(0,RECOVERY_CODE_MAX))}/></label>
+ <button type="submit" className="primary" disabled={busy||!isRecoveryCode(code)}>{busy?'Verifying...':'Verify Email Code'}</button>
  </form>}
  {phase==='ready'&&<form onSubmit={save}>
  <label>New password<input type="password" autoComplete="new-password" minLength={12} required value={password} onChange={e=>setPassword(e.target.value)}/></label>

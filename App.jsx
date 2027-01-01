@@ -575,7 +575,7 @@ export default function App(){
       const result=await requestPasswordReset(supabase.auth,email,window.location.origin,import.meta.env.VITE_CRM_RESET_ORIGIN||PRODUCTION_ORIGIN);
       if(result.unavailable)setResetNotice('Password reset या test link वर उपलब्ध नाही. मुख्य CRM link वापरा.');
       else if(result.invalid)setResetNotice('योग्य email लिहा. / Enter a valid email.');
-      else setResetNotice(result.ok?'हे email नोंदणीकृत असल्यास ६ अंकी reset code येईल. Inbox/Spam तपासून Enter Email Code दाबा.':'विनंती पूर्ण झाली नाही. थोड्या वेळाने पुन्हा प्रयत्न करा.');
+      else setResetNotice(result.ok?'हे email नोंदणीकृत असल्यास reset code येईल. Inbox/Spam तपासून Enter Email Code दाबा.':'विनंती पूर्ण झाली नाही. थोड्या वेळाने पुन्हा प्रयत्न करा.');
     }finally{setResetBusy(false);}
   }
 

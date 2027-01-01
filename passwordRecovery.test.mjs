@@ -53,4 +53,11 @@ check(await h.verifyRecoveryCode(codeAuth,'demo@example.com','012345','https://e
 check(await h.verifyRecoveryCode({...codeAuth,verifyOtp:async()=>({error:'expired'})},'demo@example.com','012345',p)===null,'expired code blocked');
 let signedOut=false;check(await h.verifyRecoveryCode({...codeAuth,getUser:async()=>({data:{user:{id:'other',email:'demo@example.com'}}}),signOut:async()=>{signedOut=true}},'demo@example.com','012345',p)===null&&signedOut,'identity mismatch locally signed out');
 check(await h.verifyRecoveryCode({...codeAuth,getUser:async()=>({data:{user:{id:'fake-user',email:'other@example.com'}}})},'demo@example.com','012345',p)===null,'different email blocked');
+for(const mock of ['01234567','0123456789']){
+ check(await h.verifyRecoveryCode(codeAuth,'demo@example.com',mock,p)===codeUser.id&&otpCalls.at(-1).token===mock,'complete configurable recovery digits passed without truncation');
+}
+for(const bad of ['12345','01234567890','12345a78','12 345678','',null]){
+ const before=otpCalls.length;check(await h.verifyRecoveryCode(codeAuth,'demo@example.com',bad,p)===null&&otpCalls.length===before,'malformed recovery code blocked');
+}
+check(await h.verifyRecoveryCode({...codeAuth,verifyOtp:async()=>({error:'invalid'})},'demo@example.com','01234567',p)===null,'invalid 8-digit code rejected by provider');
 console.log(count,'mocked recovery checks PASS');

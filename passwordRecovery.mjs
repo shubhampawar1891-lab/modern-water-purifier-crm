@@ -52,8 +52,12 @@ export async function changeRecoveredPassword(auth,verifiedId,password,confirmat
  }catch{return {updated:false,signedOut:false};}
 }
 
+export const RECOVERY_CODE_MIN=6;
+export const RECOVERY_CODE_MAX=10;
+export function isRecoveryCode(code){return typeof code==='string'&&/^\d{6,10}$/.test(code);}
+
 export async function verifyRecoveryCode(auth,email,code,origin,allowed=PRODUCTION_ORIGIN){
- if(!resetRedirect(origin,allowed)||typeof email!=='string'||typeof code!=='string'||!/^\d{6}$/.test(code))return null;
+ if(!resetRedirect(origin,allowed)||typeof email!=='string'||!isRecoveryCode(code))return null;
  const address=email.trim();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address))return null;
  try{
   const {data,error}=await auth.verifyOtp({email:address,token:code,type:'recovery'});

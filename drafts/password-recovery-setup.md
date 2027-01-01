@@ -7,3 +7,5 @@
 
 ## Brevo tracking-safe email code
 The real email test proved delivery and SPF/DKIM/DMARC; Brevo rewrites clickable links. Set only the isolated test project Reset Password email template to a link-free body containing {{ .Token }}. The approved app origin shows a code form, checks type recovery and verified identity in an isolated memory-only session, then changes the password and signs out. Never store or log the OTP or use it in a URL. Keep default template in production until the full isolated test and release are approved.
+
+Email OTP length may vary by Supabase project (6–10 digits). Accept complete numeric codes in that range; only Supabase can verify a code. Do not change the provider's OTP length or other OTP flows.
