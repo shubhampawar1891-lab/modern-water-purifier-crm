@@ -127,7 +127,7 @@ async function readAll(supabase, table, columns, match = null) {
   return rows;
 }
 
-export default function DashboardPanel({ supabase }) {
+export default function DashboardPanel({ supabase, onOpenCustomer }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -548,7 +548,7 @@ export default function DashboardPanel({ supabase }) {
         title={`AMC Expiry - पुढील ${reminders.amc_days} दिवस`}
         headers={['Customer','Expiry Date','AMC Amount','Source']}
         rows={expiringAmcs.map(a => [
-          customerName(a.customer_id),
+          onOpenCustomer&&customerMap.has(String(a.customer_id))?<button type="button" onClick={()=>onOpenCustomer(a.customer_id,a.end_date)} aria-label={'Open customer profile '+customerName(a.customer_id)} style={{border:0,background:'transparent',color:'#075985',fontWeight:700,textDecoration:'underline',padding:'8px 0',cursor:'pointer',minHeight:44,textAlign:'left'}}>{customerName(a.customer_id)} ↗</button>:customerName(a.customer_id),
           dateText(a.end_date),
           a.source==='historical'?'—':money(a.amount),
           a.source==='historical'?'Old Card / जुनी नोंद':'CRM'
@@ -582,4 +582,5 @@ export default function DashboardPanel({ supabase }) {
     </section>
   );
 }
+
 
