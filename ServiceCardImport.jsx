@@ -1,5 +1,5 @@
 import React,{useState,useEffect,useRef} from 'react';
-import {CARD_BUCKET,CARD_TYPES,blankCard,blankCoverage,blankVisit,cardPhone,reviewCard,readCardFile,readCardOCR,readCloudCardOCR,parseServiceCardOCR,cardPath} from './serviceCardImport.mjs';
+import {CARD_BUCKET,CARD_TYPES,blankCard,blankCoverage,blankVisit,cardPhone,reviewCard,readCardFile,prepareCardFile,readCardOCR,readCloudCardOCR,parseServiceCardOCR,cardPath} from './serviceCardImport.mjs';
 const panel={border:'1px solid #c9dce5',borderRadius:12,padding:14,margin:'14px 0',background:'#f5fafb',minWidth:0,overflowWrap:'anywhere'};
 const input={display:'block',width:'100%',maxWidth:'100%',minWidth:0,boxSizing:'border-box',padding:10,fontSize:16,border:'1px solid #bacbd6',borderRadius:8,color:'#142d43',background:'#fff'};
 const btn={minHeight:44,padding:'9px 13px',borderRadius:8,border:'1px solid #9cb9c9',background:'#fff',color:'#16445a',fontWeight:650,cursor:'pointer'};
@@ -20,14 +20,14 @@ export default function ServiceCardImport({supabase,role,customers=[],onImported
  const alive=useRef(true);useEffect(()=>{alive.current=true;return()=>{alive.current=false;if(previewUrl.current)URL.revokeObjectURL(previewUrl.current);if(photoUrl.current)URL.revokeObjectURL(photoUrl.current);}},[]);
  const op=async fn=>{if(lock.current)return;lock.current=true;setBusy(true);setError('');setMessage('');try{await fn()}catch(e){if(alive.current)setError(e.message||'कार्ड आयात पूर्ण झाली नाही.');}finally{lock.current=false;if(alive.current){setBusy(false);setProgress('')}}};
  async function load(p=0){const {data,error}=await supabase.from('crm_service_card_imports').select(listFields).order('created_at',{ascending:false}).order('id').range(p*50,p*50+49);if(error)throw Error('Card Import backend तयार नसल्यास administrator शी संपर्क साधा. '+error.message);if(alive.current){setRecords(data||[]);setPage(p);setHasMore((data||[]).length===50);}}
- async function choose(e){const f=e.target.files?.[0];e.target.value='';if(!f)return;await op(async()=>{const x=await readCardFile(f);if(previewUrl.current)URL.revokeObjectURL(previewUrl.current);previewUrl.current=URL.createObjectURL(f);setPreview(previewUrl.current);setSource(x);setRotation(0);setCard(blankCard());setOCR(null);setChecked(false);setSelected(null);setPhoto(null);})}
+ async function choose(e){const f=e.target.files?.[0];e.target.value='';if(!f)return;await op(async()=>{if(previewUrl.current)URL.revokeObjectURL(previewUrl.current);previewUrl.current="";setPreview("");setSource(null);setRotation(0);setCard(blankCard());setOCR(null);setChecked(false);setSelected(null);setPhoto(null);setProgress("फोटो तयार करत आहे…");const x=await prepareCardFile(f);if(!alive.current)return;previewUrl.current=URL.createObjectURL(x.file);setPreview(previewUrl.current);setSource(x);})}
  function patch(k,v){setChecked(false);setCard(old=>({...old,[k]:v}));}
  function patchRow(k,i,field,v){setChecked(false);setCard(old=>({...old,[k]:old[k].map((r,j)=>i===j?{...r,[field]:v}:r)}));}
  function addRow(k){setChecked(false);setCard(old=>({...old,[k]:[...old[k],k==='coverage'?blankCoverage():blankVisit()]}));}
  function removeRow(k,i){setChecked(false);setCard(old=>({...old,[k]:old[k].filter((_,j)=>i!==j)}));}
  async function recognize(cloud=false){if(!source)return;await op(async()=>{setOCR(null);setChecked(false);if(cloud)setProgress("Cloudflare: हस्ताक्षर वाचत आहे…");const r=cloud?await readCloudCardOCR(supabase,source.file,rotation):await readCardOCR(source.file,rotation,setProgress);setOCR(r);const proposed=parseServiceCardOCR(r.text);
  setCard(old=>({...old,...Object.fromEntries(Object.entries(proposed).filter(([k,v])=>Array.isArray(v)?v.length>0&&!old[k].length:v&&!old[k])),}));setMessage('OCR च्या सूचना भरल्या आहेत. मूळ कार्ड पाहून प्रत्येक ओळ तपासा; न वाचलेली माहिती हाताने भरा.');});}
- async function verifyBytes(path,hash){const {data,error}=await supabase.storage.from(CARD_BUCKET).download(path);if(error||!data)throw Error('मूळ कार्ड फोटो पडताळता आला नाही.');const found=await readCardFile(data);if(found.hash!==hash)throw Error('फोटो checksum जुळला नाही.');return data;}
+ async function verifyBytes(path,hash){const {data,error}=await supabase.storage.from(CARD_BUCKET).download(path);if(error||!data)throw Error('कार्ड फोटो पडताळता आला नाही.');const found=await readCardFile(data);if(found.hash!==hash)throw Error('फोटो checksum जुळला नाही.');return data;}
  async function saveReview(){if(previewOnly||!source||!checked)return;const validated=reviewCard(card);if(!validated.ok){setError(validated.errors.join(' · '));return;}
  await op(async()=>{
   const session=await supabase.auth.getUser();if(session.error||!session.data?.user?.id)throw Error('Login आवश्यक.');
@@ -45,7 +45,7 @@ export default function ServiceCardImport({supabase,role,customers=[],onImported
   const uploaded=await supabase.storage.from(CARD_BUCKET).upload(path,source.file,{contentType:source.mime,upsert:false,cacheControl:'0'});
   if(uploaded.error){try{await verifyBytes(path,source.hash)}catch{throw Error('Review जतन झाले, पण फोटो सेव्ह झाला नाही. तोच फोटो निवडून पुन्हा तपासा.');}}
   else await verifyBytes(path,source.hash);
-  setMessage('Review आणि मूळ फोटो सुरक्षित जतन झाले. Owner Confirm केल्यावरच ग्राहक/इतिहास import होईल.');setChecked(false);setCard(blankCard());setSource(null);setOCR(null);if(previewUrl.current)URL.revokeObjectURL(previewUrl.current);previewUrl.current='';setPreview('');await load(0);
+  setMessage('Review आणि कार्डाची फोटो प्रत सुरक्षित जतन झाली. Owner Confirm केल्यावरच ग्राहक/इतिहास import होईल.');setChecked(false);setCard(blankCard());setSource(null);setOCR(null);if(previewUrl.current)URL.revokeObjectURL(previewUrl.current);previewUrl.current='';setPreview('');await load(0);
  });}
  async function viewRecord(rec){await op(async()=>{setSelected(rec);setExisting('');setShared(false);setFinalChecked(false);setPhoto(null);if(photoUrl.current)URL.revokeObjectURL(photoUrl.current);photoUrl.current='';const data=await verifyBytes(rec.photo_path,rec.source_sha256);photoUrl.current=URL.createObjectURL(data);setPhoto({id:rec.id,url:photoUrl.current});});}
  const matched=selected?customers.filter(c=>cardPhone(c.phone)===selected.card_data.phone||selected.card_data.alternate&&cardPhone(c.phone)===selected.card_data.alternate):[];
@@ -63,13 +63,14 @@ export default function ServiceCardImport({supabase,role,customers=[],onImported
   {expanded&&<div>
    <p>{previewOnly&&<strong>Test preview: फक्त OCR चाचणी; Save/Confirm बंद. </strong>}Local OCR डिव्हाइसवर चालतो. Cloud OCR निवडल्यावर केवळ निवडलेला फोटो Cloudflare कडे वाचण्यासाठी पाठवला जातो. हस्ताक्षर अचूक असेलच असे नाही. कोणताही डेटा Confirm शिवाय सेव्ह होत नाही.</p>
    <div style={{display:'flex',flexWrap:'wrap',gap:8}}>
-    <input ref={camera} type="file" accept="image/jpeg,image/png" capture="environment" onChange={choose} disabled={busy} hidden/>
-    <input ref={gallery} type="file" accept="image/jpeg,image/png" onChange={choose} disabled={busy} hidden/>
+    <input ref={camera} type="file" accept="image/jpeg,image/png,image/heic,image/heif,.heic,.heif" capture="environment" onChange={choose} disabled={busy} hidden/>
+    <input ref={gallery} type="file" accept="image/jpeg,image/png,image/heic,image/heif,.heic,.heif" onChange={choose} disabled={busy} hidden/>
     <button type="button" style={primary} disabled={busy} onClick={()=>camera.current?.click()}>📷 Camera</button>
     <button type="button" style={btn} disabled={busy} onClick={()=>gallery.current?.click()}>Gallery / फोटो निवडा</button>
-   </div><p style={{fontSize:13}}>JPG / PNG, जास्तीत जास्त 5 MB. मूळ bytes खासगी Storage मध्ये जतन होतील.</p>
-   {source&&<>
-    <div style={{height:230,overflow:'hidden',display:'grid',placeItems:'center',background:'#fff',borderRadius:8}}><img src={preview} alt="Original service card preview" style={{maxHeight:215,maxWidth:'100%',objectFit:'contain',transform:'rotate('+rotation+'deg)'}}/></div>
+   </div><p style={{fontSize:13}}>JPG / PNG / समर्थित HEIC, 30 MB पर्यंत निवडा. मोठा फोटो किंवा HEIC फोनवरच JPG (5 MB पर्यंत) होईल. लहान JPG/PNG मूळ स्वरूपात; तयार प्रत खासगी Storage मध्ये जतन होईल.</p>
+   {progress&&!source&&<p role="status">{progress}</p>}{source&&<>
+    {source.compressed&&<p role="status" style={{color:"#166534",fontWeight:650}}>फोटो तयार: {(source.originalSize/1048576).toFixed(1)} MB → {(source.file.size/1048576).toFixed(1)} MB JPG. मूळ फोन फोटो बदललेला नाही.</p>}
+    <div style={{height:230,overflow:'hidden',display:'grid',placeItems:'center',background:'#fff',borderRadius:8}}><img src={preview} alt="Service card photo preview" style={{maxHeight:215,maxWidth:'100%',objectFit:'contain',transform:'rotate('+rotation+'deg)'}}/></div>
     <div style={{display:'flex',gap:8,flexWrap:'wrap',marginTop:8}}><button type="button" style={btn} disabled={busy} onClick={()=>{setRotation(r=>(r+90)%360);setChecked(false)}}>Rotate 90°</button><button type="button" style={primary} disabled={busy} onClick={()=>recognize(true)}>Read handwriting / Cloud OCR</button><button type="button" style={btn} disabled={busy} onClick={()=>recognize(false)}>Local OCR / डिव्हाइसवर</button></div>
     {progress&&<p role="status">{progress}</p>}{ocr&&<details><summary>OCR text · तपासणी आवश्यक</summary><pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere',maxHeight:180,overflow:'auto'}}>{ocr.text||'No text detected. Fill manually.'}</pre></details>}
     <h3>ग्राहक माहिती तपासा</h3><div style={grid}>{fields.map(([k,l])=><Field key={k} label={l} value={card[k]} onChange={v=>patch(k,v)} textarea={['address','note'].includes(k)} type={k==='installation'?'date':k==='phone'||k==='alternate'?'tel':'text'} disabled={busy}/>)}<Select label="ग्राहक प्रकार / Type (unknown allowed)" options={CARD_TYPES} value={card.customerType} onChange={v=>patch('customerType',v)} disabled={busy}/></div>
@@ -80,14 +81,14 @@ export default function ServiceCardImport({supabase,role,customers=[],onImported
     {card.visits.map((v,i)=><div key={i} style={rowStyle}><div style={grid}><Field label="Visit date" type="date" value={v.date} onChange={x=>patchRow('visits',i,'date',x)} disabled={busy}/><Select label="Work type" value={v.kind} options={choices.visits} onChange={x=>patchRow('visits',i,'kind',x)} disabled={busy}/><Field label="Work done" textarea value={v.work} onChange={x=>patchRow('visits',i,'work',x)} disabled={busy}/><Field label="Parts changed" value={v.parts} onChange={x=>patchRow('visits',i,'parts',x)} disabled={busy}/><Field label="Written amount ₹ (optional)" value={v.charged} onChange={x=>patchRow('visits',i,'charged',x)} disabled={busy}/></div><button type="button" style={btn} onClick={()=>removeRow('visits',i)} disabled={busy}>Remove</button></div>)}
     <button type="button" style={btn} disabled={busy||card.visits.length>=30} onClick={()=>addRow('visits')}>+ Visit</button>
     <p><label><input type="checkbox" checked={checked} disabled={busy} onChange={e=>setChecked(e.target.checked)}/> मूळ कार्डाशी नाव, दोन्ही मोबाइल, पत्ता, मॉडेल, वर्ष आणि सर्व सेवा तपशील तपासले आहेत.</label></p>
-    <button type="button" style={primary} disabled={previewOnly||busy||!checked} onClick={saveReview}>Save reviewed card & original photo</button>
+    <button type="button" style={primary} disabled={previewOnly||busy||!checked} onClick={saveReview}>Save reviewed card & photo</button>
    </>}
    <hr/><div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:8,flexWrap:'wrap'}}><h3>Saved cards / Import review</h3><button type="button" style={btn} disabled={busy} onClick={()=>op(()=>load(0))}>Refresh</button></div>
    {records.length===0&&<p>अद्याप या पानावर कार्ड नाही.</p>}
    {records.map(r=><div key={r.id} style={rowStyle}><b>{r.card_data?.name||'Card'} · {r.status==='imported'?'Imported':'Awaiting Owner approval'}</b><p style={{fontSize:13}}>{new Date(r.created_at).toLocaleDateString('en-IN',{timeZone:'Asia/Kolkata'})} · {r.card_data?.visits?.length||0} visits · {r.card_data?.coverage?.length||0} coverage entries</p><button type="button" style={btn} disabled={busy} onClick={()=>viewRecord(r)}>View card / Review</button></div>)}
    <div style={{display:'flex',gap:8}}><button type="button" style={btn} disabled={busy||page===0} onClick={()=>op(()=>load(page-1))}>Previous</button><button type="button" style={btn} disabled={busy||!hasMore} onClick={()=>op(()=>load(page+1))}>Next</button></div>
    {selected&&<div style={rowStyle}><h3>{selected.card_data.name} · {selected.status}</h3>
-    {photo?.id===selected.id?<img src={photo.url} alt="Original saved service card" style={{maxWidth:'100%',maxHeight:550,objectFit:'contain'}}/>:<p>मूळ फोटो पडताळलेला नाही. त्याच फोटोचा Upload retry करा.</p>}
+    {photo?.id===selected.id?<img src={photo.url} alt="Saved service card photo" style={{maxWidth:'100%',maxHeight:550,objectFit:'contain'}}/>:<p>जतन केलेला फोटो पडताळलेला नाही. त्याच फोटोचा Upload retry करा.</p>}
     <div style={grid}>{fields.map(([k,l])=><div key={k}><b>{l}</b><br/>{String(selected.card_data[k]||'—')}</div>)}</div>
     {(selected.card_data.coverage||[]).map((v,i)=><p key={'c'+i}>{v.type} · {v.start} ते {v.end} · {v.charged?'₹'+v.charged+' (card amount)':'—'}</p>)}
     {(selected.card_data.visits||[]).map((v,i)=><p key={'v'+i}>{v.date} · {v.kind} · {v.work} · {v.parts} · {v.charged?'₹'+v.charged+' (card amount)':''}</p>)}

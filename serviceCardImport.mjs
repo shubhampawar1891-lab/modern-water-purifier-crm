@@ -73,6 +73,42 @@ export function reviewCard(input){
 }
 export function cardMime(bytes){const a=new Uint8Array(bytes);if(a[0]===0xff&&a[1]===0xd8&&a[2]===0xff)return 'image/jpeg';if(a.length>=8&&[137,80,78,71,13,10,26,10].every((x,i)=>a[i]===x))return 'image/png';return '';}
 export async function readCardFile(file){if(!file||!file.size||file.size>CARD_MAX_BYTES)throw Error('JPG/PNG फोटो 5 MB पेक्षा लहान असावा.');const bytes=await file.arrayBuffer();const mime=cardMime(bytes);if(!mime)throw Error('JPG किंवा PNG फोटो निवडा.');const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');return {file,hash,mime};}
+// Only the browser-selected file is normalized. Keep small JPEG/PNG bytes exactly.
+export const CARD_INPUT_MAX_BYTES=30*1024*1024;
+export function cardInputMime(bytes){
+ const original=cardMime(bytes);if(original)return original;
+ const a=new Uint8Array(bytes);if(a.length<16||String.fromCharCode(...a.slice(4,8))!=='ftyp')return '';
+ const brands=[String.fromCharCode(...a.slice(8,12))];
+ for(let i=16;i+4<=a.length;i+=4)brands.push(String.fromCharCode(...a.slice(i,i+4)));
+ return brands.some(b=>['heic','heix','hevc','hevx','mif1','msf1'].includes(b))?'image/heic':'';
+}
+export async function prepareCardFile(file){
+ if(!file||!file.size)throw Error('फोटो निवडा.');
+ if(file.size>CARD_INPUT_MAX_BYTES)throw Error('फोटो 30 MB पेक्षा मोठा आहे. छोटा फोटो निवडा.');
+ const mime=cardInputMime(await file.slice(0,64).arrayBuffer());
+ if(!mime)throw Error('JPG, PNG किंवा समर्थित HEIC फोटो निवडा.');
+ if(mime!=='image/heic'&&file.size<=CARD_MAX_BYTES)return {...await readCardFile(file),compressed:false,originalSize:file.size};
+ // Decode locally: no provider request or upload occurs here.
+ const url=URL.createObjectURL(file);let canvas;
+ try{
+  const image=await new Promise((ok,bad)=>{const el=new Image();el.onload=()=>ok(el);el.onerror=()=>bad(Error('हा फोटो फोनवर उघडला नाही. Camera मध्ये JPG किंवा स्क्रीनशॉट वापरा.'));el.src=url;});
+  const w=image.naturalWidth,h=image.naturalHeight;
+  if(!w||!h||w*h>64_000_000)throw Error('फोटोचे resolution खूप मोठे आहे. छोटा फोटो किंवा Crop वापरा.');
+  canvas=document.createElement('canvas');
+  // Bound output pixels and encoding attempts; preserve full frame and handwriting.
+  for(const [edge,quality] of [[3200,.94],[3200,.86],[2800,.88],[2400,.84],[1800,.8]]){
+   const scale=Math.min(1,edge/Math.max(w,h));canvas.width=Math.max(1,Math.round(w*scale));canvas.height=Math.max(1,Math.round(h*scale));
+   const ctx=canvas.getContext('2d');if(!ctx)throw Error('फोटो प्रक्रिया उपलब्ध नाही.');
+   ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(image,0,0,canvas.width,canvas.height);
+   const blob=await new Promise((ok,bad)=>canvas.toBlob(b=>b?ok(b):bad(Error('JPG प्रत तयार झाली नाही.')),'image/jpeg',quality));
+   if(blob.size<=CARD_MAX_BYTES&&blob.size>0){
+    const out=await readCardFile(blob);if(out.mime!=='image/jpeg')throw Error('JPG प्रत पडताळता आली नाही.');
+    return {...out,compressed:true,originalSize:file.size};
+   }
+  }
+  throw Error('फोटो 5 MB मध्ये आणता आला नाही. कृपया कार्डपुरता Crop करा.');
+ }finally{URL.revokeObjectURL(url);if(canvas)canvas.width=canvas.height=0;}
+}
 export function cardPath(id,mime){if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id))throw Error('Invalid card identifier');if(!['image/jpeg','image/png'].includes(mime))throw Error('Invalid card type');return `${id}/original.${mime==='image/png'?'png':'jpg'}`;}
 export async function readCardOCR(file,rotation=0,progress=()=>{}){
  const url=URL.createObjectURL(file);let worker,canvas;
