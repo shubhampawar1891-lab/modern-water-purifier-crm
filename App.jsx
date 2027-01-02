@@ -317,6 +317,10 @@ function Modal({title,children,onClose,busy,onSubmit}){
   );
 }
 
+function CustomerCall({phone}){
+  const match=String(phone||'').replace(/\D/g,'').match(/^(?:91|0)?([6-9]\d{9})$/);
+  return match?<div style={{margin:'12px 0'}}><a href={'tel:+91'+match[1]} aria-label={'Call customer '+match[1]} style={{display:'inline-flex',alignItems:'center',justifyContent:'center',minHeight:44,padding:'8px 18px',background:'#117b96',color:'#fff',borderRadius:8,textDecoration:'none',fontWeight:700}}>☎ Call Customer / कॉल करा</a></div>:<p style={{color:'#64748b'}}>वैध मोबाईल नंबर उपलब्ध नाही.</p>;
+}
 function Details({items}){
   return(
     <div>
@@ -648,6 +652,18 @@ export default function App(){
   function openView(kind,row){
     setSelected(row);
     setDialog({kind,mode:'view'});
+  }
+
+  async function openDashboardCustomer(id,expiry){
+    let row=customerById(id);
+    if(!row){
+      try{
+        const {data,error}=await supabase.from('customers').select('*').eq('id',id).maybeSingle();
+        if(error||!data)throw Error('ग्राहक सापडला नाही.');
+        row=data;
+      }catch(e){alert(e.message||'ग्राहकाची माहिती उपलब्ध नाही.');return;}
+    }
+    openView('customer',{...row,reminder_amc_expiry:expiry});
   }
 
   function change(name,value){
@@ -1205,6 +1221,7 @@ export default function App(){
         ['Installation Date',formatDate(r.installation_date)],
         ['Warranty Start',formatDate(r.warranty_start_date)],
         ['Warranty Expiry',formatDate(r.warranty_expiry_date)],
+        ...(r.reminder_amc_expiry?[['AMC Expiry',formatDate(r.reminder_amc_expiry)]]:[]),
         ['Last Service',formatDate(r.last_service_date)],
         ['Next Service',formatDate(r.next_service_date)],
         ['Status',r.customer_status],
@@ -1756,7 +1773,7 @@ if (session && !crmAccess.error &&
               </div>
             </section>
           }
-{page==='Dashboard'&&<DashboardPanel supabase={supabase}/>}
+{page==='Dashboard'&&<DashboardPanel supabase={supabase} onOpenCustomer={openDashboardCustomer}/>}
           {page==='Dashboard' &&
   ['owner','manager'].includes(crmAccess.role) &&
   <CompletionAudit supabase={supabase}/>
@@ -1796,6 +1813,7 @@ if (session && !crmAccess.error &&
           }
           onClose={closeDialog}>
 
+          {dialog.kind==='customer'&&<CustomerCall phone={selected.phone}/>}
           <Details items={detailItems()}/>
           {dialog.kind==='booking'&&<BillPhotoPanel key={selected.id} supabase={supabase} bookingId={selected.id} canUpload={selected.service_status!=='cancelled'}/>}
 
@@ -2394,3 +2412,4 @@ function ServiceHistoryPanel({customers}){
     </section>
   );
 }
+
