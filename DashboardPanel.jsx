@@ -276,6 +276,7 @@ export default function DashboardPanel({ supabase, onOpenCustomer }) {
   );
 
   const archivedAmcs=historicalActiveAmcs(customers,amcs,historicalResult.cards,now);
+  const allActiveHistorical=historicalActiveAmcs(customers,amcs,historicalResult.cards,now,false);
   const reminderAmcs=[...activeAmcs,...archivedAmcs];
   const expiringAmcs = reminderAmcs.filter(a =>
     day(a.end_date) <= nextAMC
@@ -364,7 +365,11 @@ export default function DashboardPanel({ supabase, onOpenCustomer }) {
 
   const serviceReminders = buildServiceReminders(customers, bookings, history, now, reminders.service_days).flatMap(r=>{
     const coverage=activeAmcs.find(a=>String(a.customer_id)===String(r.id));
-    if(!coverage||r.date<day(coverage.start_date)||r.date>day(coverage.end_date))return [r];
+    if(!coverage){
+      const old=allActiveHistorical.find(a=>String(a.customer_id)===String(r.id)&&r.date>=day(a.start_date)&&r.date<=day(a.end_date));
+      return [old?{...r,oldFree:true}:r];
+    }
+    if(r.date<day(coverage.start_date)||r.date>day(coverage.end_date))return [r];
     const remaining=Number(coverage.included_services)-bookings.filter(b=>String(b.amc_contract_id)===String(coverage.id)&&status(b)==='completed').length;
     return remaining>0?[{...r,freeRemaining:remaining}]:[];
   });
@@ -436,7 +441,7 @@ export default function DashboardPanel({ supabase, onOpenCustomer }) {
       {historicalResult.error&&<p role="alert" style={{color:"#b91c1c"}}>{historicalResult.error}</p>}
 
       <div style={grid}>
-        <Card label="Active AMC" value={reminderAmcs.length}/>
+        <Card label="Active AMC" value={activeAmcs.length+allActiveHistorical.length}/>
         <Card label={`AMC Expiring - ${reminders.amc_days} Days`}
           value={expiringAmcs.length} color="#b45309"/>
         <Card label={`Warranty Expiring - ${reminders.warranty_days} Days`}
@@ -529,7 +534,7 @@ export default function DashboardPanel({ supabase, onOpenCustomer }) {
         {r.date < now ? 'Overdue' :
          r.date === now ? 'Today' : 'Upcoming'}
         {r.alreadyBooked ? ' / Booked' : ''}
-        {r.freeRemaining!=null?' · AMC Free Service ('+r.freeRemaining+' बाकी)':''}
+        {r.freeRemaining!=null?' · AMC Free Service ('+r.freeRemaining+' बाकी)':r.oldFree?' · AMC Service / जुना करार':''}
       </span>,
       mobile ? (
         <div style={{display:'flex', gap:12}}>
