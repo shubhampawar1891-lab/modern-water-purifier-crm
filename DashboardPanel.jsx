@@ -1,7 +1,7 @@
 import {usePagination,Pagination} from './Pagination.jsx';
 import React, { useState, useEffect } from 'react';
 import {fetchReminderSettings} from './ReminderSettings.jsx';
-import {buildServiceReminders} from './serviceReminders.mjs';
+import {buildServiceReminders,historicalActiveAmcs} from './serviceReminders.mjs';
 
 const today = () =>
   new Date(Date.now() + 19800000)
@@ -103,15 +103,15 @@ function Table({ title, headers, rows, empty }) {
   );
 }
 
-async function readAll(supabase, table, columns) {
+async function readAll(supabase, table, columns, match = null) {
   let rows = [];
   let from = 0;
   const size = 500;
 
   while (true) {
-    const { data, error } = await supabase
-      .from(table)
-      .select(columns)
+    let query = supabase.from(table).select(columns);
+    if(match) query=query.eq(...match);
+    const { data, error } = await query
       .order('id', { ascending: true })
       .range(from, from + size - 1);
 
@@ -144,7 +144,7 @@ export default function DashboardPanel({ supabase }) {
         technicians,
         payments,
         expenses,
-        history, reminders
+        history, reminders, historicalResult
       ] = await Promise.all([
         readAll(supabase, 'customers',
           'id,name,phone,area,warranty_expiry_date,next_service_date,last_service_date,customer_status'),
@@ -166,12 +166,14 @@ export default function DashboardPanel({ supabase }) {
 
         readAll(supabase, 'service_history',
           'id,customer_id,service_date,next_service_date'),
-        fetchReminderSettings(supabase)
+        fetchReminderSettings(supabase),
+        readAll(supabase,'crm_service_card_imports','customer_id,status,coverage:card_data->coverage',['status','imported'])
+          .then(cards=>({cards,error:null})).catch(()=>({cards:[],error:'जुन्या AMC नोंदी लोड झाल्या नाहीत. Dashboard Refresh करा.'}))
       ]);
 
       setData({
         customers, bookings, amcs, technicians,
-        payments, expenses, history, reminders
+        payments, expenses, history, reminders, historicalResult
       });
 
     } catch (e) {
@@ -205,7 +207,7 @@ export default function DashboardPanel({ supabase }) {
 
   const {
     customers, bookings, amcs, technicians,
-    payments, expenses, history, reminders
+    payments, expenses, history, reminders, historicalResult
   } = data;
 
   const now = today();
@@ -273,7 +275,9 @@ export default function DashboardPanel({ supabase }) {
     day(a.end_date) >= now
   );
 
-  const expiringAmcs = activeAmcs.filter(a =>
+  const archivedAmcs=historicalActiveAmcs(customers,amcs,historicalResult.cards,now);
+  const reminderAmcs=[...activeAmcs,...archivedAmcs];
+  const expiringAmcs = reminderAmcs.filter(a =>
     day(a.end_date) <= nextAMC
   ).sort((a, b) =>
     day(a.end_date).localeCompare(day(b.end_date))
@@ -424,9 +428,10 @@ export default function DashboardPanel({ supabase }) {
       </div>
 
       <h3>AMC & Warranty</h3>
+      {historicalResult.error&&<p role="alert" style={{color:"#b91c1c"}}>{historicalResult.error}</p>}
 
       <div style={grid}>
-        <Card label="Active AMC" value={activeAmcs.length}/>
+        <Card label="Active AMC" value={reminderAmcs.length}/>
         <Card label={`AMC Expiring - ${reminders.amc_days} Days`}
           value={expiringAmcs.length} color="#b45309"/>
         <Card label={`Warranty Expiring - ${reminders.warranty_days} Days`}
@@ -541,11 +546,12 @@ export default function DashboardPanel({ supabase }) {
 />
       <Table
         title={`AMC Expiry - पुढील ${reminders.amc_days} दिवस`}
-        headers={['Customer','Expiry Date','AMC Amount']}
+        headers={['Customer','Expiry Date','AMC Amount','Source']}
         rows={expiringAmcs.map(a => [
           customerName(a.customer_id),
           dateText(a.end_date),
-          money(a.amount)
+          a.source==='historical'?'—':money(a.amount),
+          a.source==='historical'?'Old Card / जुनी नोंद':'CRM'
         ])}
         empty={`पुढील ${reminders.amc_days} दिवसांत AMC संपत नाही.`}
       />
