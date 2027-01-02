@@ -1,3 +1,4 @@
+import {MachineAssemblyHistory} from './MachineAssemblyPanel.jsx';
 import QuickBookingCustomer from './QuickBookingCustomer.jsx';
 import {requestPasswordReset,resetRedirect,PRODUCTION_ORIGIN} from './passwordRecovery.mjs';
 import React,{useState,useEffect} from 'react';
@@ -1888,6 +1889,7 @@ if (session && !crmAccess.error &&
             {(profileAmc.history||[]).map(h=><div key={h.id} style={{borderBottom:'1px solid #e2e8f0',padding:'10px 0'}}><b>{formatDate(h.service_date)} · {h.service_type}</b><div>{h.work_done||''}</div><div>{h.parts_replaced||''}</div></div>)}
             {!profileAmc.history?.length&&<p>सेवा इतिहास नाही.</p>}</details>
           </>}
+          {dialog.kind==='customer'&&crmAccess.role==='owner'&&<MachineAssemblyHistory supabase={supabase} customerId={selected.id}/>}
           {dialog.kind==='booking'&&<BillPhotoPanel key={selected.id} supabase={supabase} bookingId={selected.id} canUpload={selected.service_status!=='cancelled'}/>}
 
           <div className="actions">
