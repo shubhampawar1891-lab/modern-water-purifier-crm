@@ -121,7 +121,8 @@ function getPhone(value) {
 
 export default function TechnicianPanel({
   supabase,
-  onLogout
+  onLogout,
+  onRefreshApp
 }) {
   const [jobs, setJobs] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -228,6 +229,7 @@ export default function TechnicianPanel({
           <p>Technician Workspace</p>
         </div></div>
 
+        <button type="button" className="tech-button tech-light" disabled={busy} onClick={onRefreshApp}>↻ App Refresh / ॲप अपडेट</button>
         <button
           className="tech-button tech-light"
           onClick={onLogout}
