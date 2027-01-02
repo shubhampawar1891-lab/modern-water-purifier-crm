@@ -54,7 +54,7 @@ export function buildServiceReminders(customers, bookings, history, now, days) {
 }
 
 // Historical card coverage is used only for reminders, never financial balances or entitlements.
-export function historicalActiveAmcs(customers, operational, cards, now) {
+export function historicalActiveAmcs(customers, operational, cards, now, suppressRenewed=true) {
   const active = new Set(customers.filter(c=>String(c.customer_status||'').trim().toLowerCase()!=='inactive').map(c=>String(c.id)));
   const latest = new Map();
   for (const card of cards) {
@@ -66,5 +66,5 @@ export function historicalActiveAmcs(customers, operational, cards, now) {
       if (!latest.has(id) || latest.get(id).end_date<row.end_date) latest.set(id,row);
     }
   }
-  return [...latest.values()].filter(h=>!operational.some(a=>String(a.customer_id)===String(h.customer_id)&&String(a.contract_type).toUpperCase()==='AMC'&&day(a.start_date)&&((day(a.start_date)<=now&&day(a.end_date)>=now)||day(a.end_date)>=h.end_date)));
+  return [...latest.values()].filter(h=>!operational.some(a=>String(a.customer_id)===String(h.customer_id)&&String(a.contract_type).toUpperCase()==='AMC'&&day(a.start_date)&&((day(a.start_date)<=now&&day(a.end_date)>=now)||(suppressRenewed&&day(a.end_date)>=h.end_date))));
 }
