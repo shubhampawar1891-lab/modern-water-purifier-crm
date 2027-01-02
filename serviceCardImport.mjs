@@ -72,7 +72,7 @@ export function reviewCard(input){
  for(const [i,r] of (Array.isArray(input?.visits)?input.visits:[]).entries()){
   const v={date:cardDate(r.date),kind:text(r.kind,40),work:String(r.work??'').trim(),parts:String(r.parts??'').trim(),charged:moneyString(r.charged),paid:moneyString(r.paid),paidDate:cardDate(r.paidDate)};
   if(v.paid===null||(r.paidDate&&(!v.paidDate||v.paidDate>today))||(v.paid!==''&&v.charged!==''&&v.charged!==null&&Number(v.paid)>Number(v.charged))||(v.paid!==null&&v.paid!==''&&Number(v.paid)>0&&!v.paidDate)||(v.paidDate&&(!v.paid||Number(v.paid)<=0)))errors.push(`Visit ${i+1}: check received amount and actual payment date`);
-  if(!v.date||v.date>today||!['Installation','Free Service','One-time Service','AMC Contract','Other'].includes(v.kind)||!v.work||v.work.length>500||v.parts.length>200||v.charged===null)errors.push(`Visit ${i+1}: date, kind and work required; check amount`);
+  if(!v.date||v.date>today||!['Installation','Free Service','One-time Service','AMC Contract','AMC Warranty Visit','Other'].includes(v.kind)||!v.work||v.work.length>500||v.parts.length>200||v.charged===null)errors.push(`Visit ${i+1}: date, kind and work required; check amount`);
   clean.visits.push(v);
  }
  const actual=clean.visits.filter(v=>['Free Service','One-time Service'].includes(v.kind)&&v.date).map(v=>v.date).sort().pop()||'';
