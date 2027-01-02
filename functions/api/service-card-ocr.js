@@ -37,8 +37,15 @@ export function createCardHandler(env, requestFetch=fetch) {
    let encoded; if(typeof bytes.toBase64==='function')encoded=bytes.toBase64();else{let binary='';for(let i=0;i<bytes.length;i+=16384)binary+=String.fromCharCode(...bytes.subarray(i,i+16384));encoded=btoa(binary)}
    // Fixed question, one photo, one inference. No gateway, no prompt caching, no external URL or credential.
    const r=await env.AI.run(MODEL,{task:'query',image:'data:'+mime+';base64,'+encoded,question:QUESTION,reasoning:false,temperature:0,max_tokens:1200,stream:false});
-   if(typeof r?.answer!=='string'||!r.answer.trim())return response({error:'No readable text returned; try manual entry'},502);
-   return response({text:r.answer.slice(0,12000),provider:'Cloudflare Workers AI'});
+   const payload=r?.result??r;
+   const variants=[payload?.answer,payload?.response,payload?.output_text,payload?.choices?.[0]?.message?.content,payload?.response?.answer,payload?.result?.answer];
+   const answer=variants.find(v=>typeof v==='string'&&v.trim());
+   if(!answer){
+     const keys=(v)=>v&&typeof v==='object'?Object.keys(v).slice(0,10).filter(k=>/^[a-zA-Z0-9_]{1,40}$/.test(k)).join(','):'none';
+     const preview=!['crm.modernwaterpurifier.in','modern-water-purifier-crm.pages.dev'].includes(new URL(request.url).hostname);
+     return response({error:preview?'No readable text: response keys '+keys(r)+'; result '+keys(payload)+'; response '+keys(payload?.response):'No readable text returned; try manual entry'},502);
+   }
+   return response({text:answer.slice(0,12000),provider:'Cloudflare Workers AI'});
   }catch{return response({error:'Cloud OCR unavailable or daily free limit reached. Use local/manual entry; no customer data was saved.'},503)}
  }
 }
