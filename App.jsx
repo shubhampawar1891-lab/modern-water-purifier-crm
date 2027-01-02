@@ -330,15 +330,17 @@ function useCustomerAmc(customer,enabled,userId){
     let active=true;setResult(null);
     async function load(){
       try{
-        const [operational,archived]=await Promise.all([
-          supabase.from('amc_contracts').select('start_date,end_date,contract_type').eq('customer_id',id).eq('contract_type','AMC'),
-          supabase.from('crm_service_card_imports').select('coverage:card_data->coverage').eq('customer_id',id).eq('status','imported')
+        const [operational,archived,completed,history]=await Promise.all([
+          supabase.from('amc_contracts').select('id,start_date,end_date,contract_type,included_services').eq('customer_id',id).eq('contract_type','AMC'),
+          supabase.from('crm_service_card_imports').select('coverage:card_data->coverage').eq('customer_id',id).eq('status','imported'),
+          supabase.from('bookings').select('amc_contract_id,completed_date').eq('customer_id',id).eq('service_status','completed').not('amc_contract_id','is',null),
+          supabase.from('service_history').select('id,service_date,service_type,work_done,parts_replaced').eq('customer_id',id).order('service_date',{ascending:false})
         ]);
-        if(operational.error||archived.error)throw Error('AMC तारखा लोड झाल्या नाहीत.');
-        const dates=[...(operational.data||[]).map(v=>({start:v.start_date,end:v.end_date,source:'CRM'})),...(archived.data||[]).flatMap(r=>(Array.isArray(r.coverage)?r.coverage:[]).filter(v=>v.type==='AMC').map(v=>({start:v.start,end:v.end,source:'Old Card'})))].filter(v=>v.start&&v.end&&v.end>=v.start);
+        if(operational.error||archived.error||completed.error||history.error)throw Error('AMC तारखा लोड झाल्या नाहीत.');
+        const dates=[...(operational.data||[]).map(v=>({id:v.id,start:v.start_date,end:v.end_date,source:'CRM',included:Number(v.included_services),used:(completed.data||[]).filter(b=>String(b.amc_contract_id)===String(v.id)).length})),...(archived.data||[]).flatMap(r=>(Array.isArray(r.coverage)?r.coverage:[]).filter(v=>v.type==='AMC').map(v=>({start:v.start,end:v.end,source:'Old Card',used:(history.data||[]).filter(h=>h.service_type==='Free Service'&&h.service_date>=v.start&&h.service_date<=v.end).length})))].filter(v=>v.start&&v.end&&v.end>=v.start);
         const now=new Date(Date.now()+19800000).toISOString().slice(0,10);
         dates.sort((a,b)=>Number(b.end===expectedExpiry)-Number(a.end===expectedExpiry)||Number(b.start<=now&&b.end>=now)-Number(a.start<=now&&a.end>=now)||String(b.end).localeCompare(String(a.end))||Number(b.source==='CRM')-Number(a.source==='CRM'));
-        if(active)setResult({id,userId,expectedExpiry,contract:dates[0]||null});
+        if(active)setResult({id,userId,expectedExpiry,contract:dates[0]||null,contracts:dates,history:history.data||[]});
       }catch(e){if(active)setResult({id,userId,expectedExpiry,error:true});}
     }
     load();return()=>{active=false;};
@@ -484,6 +486,7 @@ export default function App(){
   const [errors,setErrors]=useState({});
   const [dataLoading,setDataLoading]=useState(false);
 
+  const [renewal,setRenewal]=useState(null);
   const [dialog,setDialog]=useState(null);
   const [selected,setSelected]=useState(null);
   const [form,setForm]=useState({});
@@ -501,7 +504,7 @@ export default function App(){
   const [resetBusy,setResetBusy]=useState(false);
 
   const userId=session?.user?.id;
-  const profileAmc=useCustomerAmc(selected,dialog?.kind==='customer'&&dialog?.mode==='view'&&(selected?.customer_type==='AMC'||Boolean(selected?.reminder_amc_expiry)),userId);
+  const profileAmc=useCustomerAmc(selected,dialog?.kind==='customer'&&dialog?.mode==='view',userId);
 
   useEffect(()=>{
     supabase.auth.getSession().then(({data,error})=>{
@@ -632,6 +635,7 @@ export default function App(){
   }
 
   function goPage(next){
+    if(next!=='AMC & Warranty')setRenewal(null);
     setPage(next);
     setQuery('');
     setFilter('');
@@ -690,6 +694,13 @@ export default function App(){
       }catch(e){alert(e.message||'ग्राहकाची माहिती उपलब्ध नाही.');return;}
     }
     openView('customer',{...row,reminder_amc_expiry:expiry});
+  }
+
+  function renewSelectedAmc(){
+    if(!selected?.id||!profileAmc?.contract||profileAmc.error)return;
+    setRenewal({customer_id:selected.id,end_date:profileAmc.contract.end});
+    closeDialog();
+    goPage('AMC & Warranty');
   }
 
   function change(name,value){
@@ -1251,12 +1262,13 @@ export default function App(){
             ['Warranty Expiry',formatDate(r.warranty_expiry_date)]
           ]:[])
         ]),
-        ...(r.customer_type==='AMC'||r.reminder_amc_expiry?[
+        ...(r.customer_type==='AMC'||r.reminder_amc_expiry||profileAmc?.contract?[
           ['AMC Start Date / AMC सुरू',profileAmc?.error?'लोड झाले नाही':profileAmc?formatDate(profileAmc.contract?.start):'Loading…'],
-          ['AMC Expiry Date / AMC समाप्ती',profileAmc?.error?'लोड झाले नाही':profileAmc?formatDate(profileAmc.contract?.end):'Loading…']
+          ['AMC Expiry Date / AMC समाप्ती',profileAmc?.error?'लोड झाले नाही':profileAmc?formatDate(profileAmc.contract?.end):'Loading…'],
+          ...(profileAmc?.contract?.source==='CRM'?[['AMC Free Services Completed',profileAmc.contract.used],['AMC Free Services Remaining',Math.max(0,profileAmc.contract.included-profileAmc.contract.used)]]:profileAmc?.contract?[['Recorded Free Services / झालेल्या फ्री सेवा',profileAmc.contract.used]]:[])
         ]:[]),
         ['Last Service',formatDate(r.last_service_date)],
-        ['Next Service',formatDate(r.next_service_date)],
+        ['Next Service',profileAmc?.contract?.source==='CRM'&&profileAmc.contract.used>=profileAmc.contract.included&&!(profileAmc.contracts||[]).some(c=>c.source==='CRM'&&c.start>profileAmc.contract.end)?'All free services complete / दोन्ही सेवा पूर्ण':formatDate(r.next_service_date)],
         ['Status',r.customer_status],
         ['Notes',r.notes]
       ].map(([a,b])=>[a,b||'—']);
@@ -1812,7 +1824,7 @@ if (session && !crmAccess.error &&
   <CompletionAudit supabase={supabase}/>
 }
           {page==='Service History'&&<ServiceHistoryPanel customers={customers}/>}
-{page==='AMC & Warranty'&&<AMCPanel supabase={supabase}/>}
+{page==='AMC & Warranty'&&<AMCPanel supabase={supabase} renewal={renewal} onRenewalHandled={()=>setRenewal(null)} onChanged={async()=>setCustomers(await loadRows('customers'))}/>}
 {page==='Payments'&&<PaymentsPanel supabase={supabase} allowBilling={crmAccess.role==='owner'}/>}
 {page==='Billing'&&crmAccess.role==='owner'&&<BillingPanel supabase={supabase} customers={customers} bookings={bookings}/>}
 {page==='Wholesale'&&crmAccess.role==='owner'&&<TradePanel supabase={supabase} owner/>}
@@ -1848,6 +1860,14 @@ if (session && !crmAccess.error &&
 
           {dialog.kind==='customer'&&<CustomerCall phone={selected.phone}/>}
           <Details items={detailItems()}/>
+          {dialog.kind==='customer'&&profileAmc&&!profileAmc.error&&<>
+            {profileAmc.contract&&!(profileAmc.contracts||[]).some(c=>c.source==='CRM'&&c.start>profileAmc.contract.end)&&<button type="button" className="primary" onClick={renewSelectedAmc} style={{margin:'12px 0',minHeight:44}}>Renew AMC / AMC नूतनीकरण</button>}
+            <details key={selected.id} style={{margin:'12px 0'}}><summary style={{fontWeight:700,color:'#075985',padding:'8px 0',cursor:'pointer'}}>History / जुना AMC आणि सेवा इतिहास</summary><h3>AMC Contract History / जुने व नवीन AMC</h3>
+            {(profileAmc.contracts||[]).map((c,i)=><div key={i} style={{border:'1px solid #cbd5e1',borderRadius:8,padding:10,margin:'8px 0'}}><b>{formatDate(c.start)} ते {formatDate(c.end)}</b><p>{c.source==='CRM'?'CRM AMC':'Old Card / जुना करार'} · {c.source==='CRM'?'Free services: '+c.used+' / '+c.included+' · Remaining: '+Math.max(0,c.included-c.used):'Recorded free services: '+c.used}</p></div>)}
+            <h3>Service History / सेवा इतिहास</h3>
+            {(profileAmc.history||[]).map(h=><div key={h.id} style={{borderBottom:'1px solid #e2e8f0',padding:'10px 0'}}><b>{formatDate(h.service_date)} · {h.service_type}</b><div>{h.work_done||''}</div><div>{h.parts_replaced||''}</div></div>)}
+            {!profileAmc.history?.length&&<p>सेवा इतिहास नाही.</p>}</details>
+          </>}
           {dialog.kind==='booking'&&<BillPhotoPanel key={selected.id} supabase={supabase} bookingId={selected.id} canUpload={selected.service_status!=='cancelled'}/>}
 
           <div className="actions">
