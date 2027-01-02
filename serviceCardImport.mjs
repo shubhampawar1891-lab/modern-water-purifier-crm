@@ -31,10 +31,19 @@ export function parseServiceCardOCR(raw){
  out.model=text(findValue(lines,/^MODEL\s*[:\-]?\s*/i),100);
  const install=findValue(lines,/^DATE\s+OF\s+INSTALLATION\s*[:\-]?\s*/i);
  out.installation=dateMatches(install)[0]||'';
- for(const line of lines){
-   const dates=dateMatches(line);
-   if(dates.length===2&&/\b(WARRANTY|AMC|CONTRACT)\b/i.test(line)&&!/\b(VISIT|WORK|SERVICE)\b/i.test(line))out.coverage.push({type:/\bAMC\b/i.test(line)?'AMC':/\bWARRANTY\b/i.test(line)?'Warranty':'',start:dates[0],end:dates[1],charged:''});
-   if(dates.length===1&&/^\d/.test(line)&&/\b(service|installation|machine|filter|contract|amc|change|repair|visit)\b/i.test(line))out.visits.push({date:dates[0],kind:'',work:text(line.replace(DATES,'').trim(),500),parts:'',charged:''});
+ for(let i=0;i<lines.length;i++){
+   const line=lines[i],dates=dateMatches(line);
+   // Recognizers sometimes place the warranty dates on the line after the heading.
+   const heading=/^(WARRANTY|AMC)(?:\s+CONTRACT)?\s*:?$/i.test(line);
+   const coverageLine=heading&&/^FROM\b/i.test(lines[i+1]||'')?line+' '+lines[i+1]:line;
+   const covDates=dateMatches(coverageLine);
+   if(covDates.length===2&&/\b(WARRANTY|AMC|CONTRACT)\b/i.test(coverageLine)&&!/\b(VISIT|WORK|SERVICE)\b/i.test(coverageLine)&&covDates[0]<=covDates[1]){
+    const type=/\bAMC\b/i.test(coverageLine)?'AMC':/\bWARRANTY\b/i.test(coverageLine)?'Warranty':'';
+    if(type&&!out.coverage.some(c=>c.type===type&&c.start===covDates[0]&&c.end===covDates[1]))out.coverage.push({type,start:covDates[0],end:covDates[1],charged:''});
+   }
+   if(dates.length===1&&/^\d/.test(line)&&/\b(service|installation|machine|filter|contract|amc|change|repair|visit)\b/i.test(line)){
+    out.visits.push({date:dates[0],kind:'',work:text(line.replace(DATES,'').trim(),500),parts:'',charged:''});
+   }
  }
  out.coverage=out.coverage.slice(0,12);out.visits=out.visits.slice(0,30);
  return out;
