@@ -571,7 +571,7 @@ export default function DashboardPanel({ supabase, onOpenCustomer }) {
         title={`Warranty Expiry - पुढील ${reminders.warranty_days} दिवस`}
         headers={['Customer','Area','Expiry Date']}
         rows={expiringWarranty.map(c => [
-          c.name,
+          onOpenCustomer?<button type="button" onClick={()=>onOpenCustomer(c.id)} aria-label={'Open warranty customer profile '+c.name} style={{border:0,background:'transparent',color:'#075985',fontWeight:700,textDecoration:'underline',padding:'8px 0',cursor:'pointer',minHeight:44,textAlign:'left'}}>{c.name} ↗</button>:c.name,
           c.area || '—',
           dateText(c.warranty_expiry_date)
         ])}
