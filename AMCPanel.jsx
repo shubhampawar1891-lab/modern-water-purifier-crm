@@ -143,7 +143,8 @@ export default function AMCPanel({ supabase, renewal, onRenewalHandled, onChange
       id: null,
       amc_months:rules.amc_months,
       included_services:rules.included_services,
-      service_interval_months:rules.service_interval_months
+      service_interval_months:rules.service_interval_months,
+      contract_work_date:'',contract_work_done:'',contract_parts_changed:''
     });
   }
 
@@ -164,7 +165,8 @@ export default function AMCPanel({ supabase, renewal, onRenewalHandled, onChange
       included_services: a.included_services,
       amount: a.amount ?? '',
       payment_status: a.payment_status || 'Pending',
-      notes: a.notes || ''
+      notes: a.notes || '',
+      contract_work_date:a.contract_work_date||'',contract_work_done:a.contract_work_done||'',contract_parts_changed:a.contract_parts_changed||''
     });
   }
 
@@ -192,13 +194,18 @@ export default function AMCPanel({ supabase, renewal, onRenewalHandled, onChange
       return;
     }
 
+    const workDone=String(form.contract_work_done||'').trim();
+    const partsChanged=String(form.contract_parts_changed||'').trim();
+    const workDate=form.contract_work_date||'';
+    if(((workDone||partsChanged)&&!workDate)||(workDate&&workDate>today())||workDone.length>1500||partsChanged.length>1000){setError('AMC कामाची प्रत्यक्ष तारीख व तपशील तपासा.');return;}
     setBusy(true);
 
     try {
       const payment = {
         amount,
         payment_status: form.payment_status,
-        notes: form.notes.trim()
+        notes: form.notes.trim(),
+        contract_work_date:workDate||null,contract_work_done:workDone||null,contract_parts_changed:partsChanged||null
       };
 
       if (form.id) {
@@ -507,6 +514,13 @@ export default function AMCPanel({ supabase, renewal, onRenewalHandled, onChange
             </label>
           </div>
 
+          <h4>AMC काम / Contract work (पहिली Free Service नाही)</h4>
+          <p style={{fontSize:13}}>AMC घेताना किंवा Renew करताना प्रत्यक्ष केलेले काम लिहा. हे काम स्वतंत्र नोंद आहे; 1st आणि 2nd Free Service च्या गणनेत धरले जाणार नाही.</p>
+          <div style={grid}>
+            <label>AMC Work Date / कामाची तारीख<input style={field} type="date" max={today()} value={form.contract_work_date||''} onChange={e=>change('contract_work_date',e.target.value)} disabled={busy}/></label>
+            <label>Work Done / काय काम केले<textarea style={field} maxLength={1500} rows={2} value={form.contract_work_done||''} onChange={e=>change('contract_work_done',e.target.value)} disabled={busy}/></label>
+            <label>Parts Changed / बदललेले पार्ट्स<textarea style={field} maxLength={1000} rows={2} value={form.contract_parts_changed||''} onChange={e=>change('contract_parts_changed',e.target.value)} disabled={busy}/></label>
+          </div>
           <label style={{
             display: 'block', marginTop: 12
           }}>
