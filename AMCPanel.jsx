@@ -60,7 +60,7 @@ const grid = {
   gap: 12
 };
 
-export default function AMCPanel({ supabase }) {
+export default function AMCPanel({ supabase, renewal, onRenewalHandled, onChanged }) {
   const [customers, setCustomers] = useState([]);
   const [reminders,setReminders]=useState({amc_days:30,warranty_days:30});
   const [contracts, setContracts] = useState([]);
@@ -142,9 +142,15 @@ export default function AMCPanel({ supabase }) {
       notes: '',
       id: null,
       amc_months:rules.amc_months,
-      included_services:rules.included_services
+      included_services:rules.included_services,
+      service_interval_months:rules.service_interval_months
     });
   }
+
+  useEffect(()=>{
+    if(!renewal)return;
+    newAMC(renewal).finally(()=>onRenewalHandled?.());
+  },[renewal]);
 
   function editAMC(a) {
     setError('');
@@ -232,7 +238,10 @@ export default function AMCPanel({ supabase }) {
 
         if (oe) throw oe;
 
-        if (overlap?.length) {
+        const {data: archived,error: ae}=await supabase.from('crm_service_card_imports').select('coverage:card_data->coverage').eq('customer_id',form.customer_id).eq('status','imported');
+        if(ae)throw ae;
+        const oldOverlap=(archived||[]).some(r=>(Array.isArray(r.coverage)?r.coverage:[]).some(v=>v.type==='AMC'&&v.start&&v.end&&v.start<=end&&v.end>=form.start_date));
+        if (overlap?.length||oldOverlap) {
           throw new Error(
             'या कालावधीत ग्राहकाचा AMC आधीच आहे.'
           );
@@ -257,6 +266,7 @@ export default function AMCPanel({ supabase }) {
       setForm(null);
       setMessage('AMC माहिती यशस्वीपणे सेव्ह झाली.');
       await load();
+      if(onChanged)await onChanged();
 
     } catch (e) {
       setError(e.message || 'AMC save failed');
@@ -461,6 +471,10 @@ export default function AMCPanel({ supabase }) {
                 value={dateText(end)} readOnly />
             </label>
 
+            {!form.id&&<label>
+              First Free Service / पहिली फ्री सर्व्हिस
+              <input style={field} readOnly value={dateText(addMonths(form.start_date,form.service_interval_months)<=end?addMonths(form.start_date,form.service_interval_months):'')}/>
+            </label>}
             <label>
               Included Services
               <input style={field} value={form.included_services} readOnly />
