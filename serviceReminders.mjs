@@ -50,3 +50,19 @@ export function buildServiceReminders(customers, bookings, history, now, days) {
   }).filter(r => r.valid)
     .sort((a, b) => a.date.localeCompare(b.date));
 }
+
+// Historical card coverage is used only for reminders, never financial balances or entitlements.
+export function historicalActiveAmcs(customers, operational, cards, now) {
+  const active = new Set(customers.filter(c=>String(c.customer_status||'').trim().toLowerCase()!=='inactive').map(c=>String(c.id)));
+  const latest = new Map();
+  for (const card of cards) {
+    if (card.status!=='imported' || !card.customer_id || !active.has(String(card.customer_id))) continue;
+    const id=String(card.customer_id);
+    for (const c of Array.isArray(card.coverage)?card.coverage:[]) {
+      if (c.type!=='AMC' || !/^\d{4}-\d{2}-\d{2}$/.test(c.start||'') || !/^\d{4}-\d{2}-\d{2}$/.test(c.end||'') || c.start>now || c.end<now) continue;
+      const row={id:'historical-'+id,customer_id:card.customer_id,start_date:c.start,end_date:c.end,source:'historical'};
+      if (!latest.has(id) || latest.get(id).end_date<row.end_date) latest.set(id,row);
+    }
+  }
+  return [...latest.values()].filter(h=>!operational.some(a=>String(a.customer_id)===String(h.customer_id)&&String(a.contract_type).toUpperCase()==='AMC'&&day(a.start_date)&&((day(a.start_date)<=now&&day(a.end_date)>=now)||day(a.end_date)>=h.end_date)));
+}
