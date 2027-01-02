@@ -6,7 +6,7 @@ import {
   LayoutDashboard,Users,CalendarDays,Wrench,
   ShieldCheck,Wallet,UserCog,Menu,Search,Plus,
   Droplets,ArrowUpRight,Clock3,CheckCircle2,X,
-  LogOut,Eye,Pencil,Trash2,Settings,FileText,Package
+  LogOut,Eye,Pencil,Trash2,Settings,FileText,Package,RefreshCw
 } from 'lucide-react';
 import AMCPanel from './AMCPanel.jsx';
 import ServiceRulesPanel,{fetchRules,addMonths} from './ServiceRules.jsx';
@@ -26,6 +26,14 @@ import BillPhotoPanel from './BillPhotoPanel.jsx';
 import PhotoBackupPanel from './PhotoBackupPanel.jsx';
 import BookingConfirmation from './BookingConfirmation.jsx';
 import {addCancellationNote} from './bookingConfirmation.mjs';
+function refreshWholeApp(){
+  if(navigator.onLine===false){window.alert('इंटरनेट बंद आहे. कनेक्शन सुरू करून Refresh करा.');return;}
+  if(!window.confirm('पूर्ण ॲप Refresh करायचे? Save न केलेली माहिती जाऊ शकते. आधी Save करा. जतन केलेला डेटा आणि Login सुरक्षित राहतील.'))return;
+  const url=new URL(window.location.href);
+  url.searchParams.set('app_refresh',String(Date.now()));
+  window.location.replace(url.href);
+}
+
 const supabase=createClient(
   import.meta.env.VITE_SUPABASE_URL,
   import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
@@ -1322,6 +1330,7 @@ if (session && !crmAccess.error &&
         key={session.user.id}
         supabase={supabase}
         onLogout={logout}
+        onRefreshApp={refreshWholeApp}
       />
     );
   }
@@ -1337,7 +1346,7 @@ if (session && !crmAccess.error &&
   }
 
   if (session && crmAccess.role === 'staff') {
-    return <StaffPanel key={session.user.id} supabase={supabase} onLogout={logout}/>;
+    return <StaffPanel key={session.user.id} supabase={supabase} onLogout={logout} onRefreshApp={refreshWholeApp}/>;
   }
   if(loading)return <div>Loading...</div>;
 
@@ -1393,6 +1402,9 @@ if (session && !crmAccess.error &&
           </button>
         ))}
 
+        <button className="navItem" type="button" disabled={busy} onClick={refreshWholeApp}>
+          <RefreshCw size={18}/><span>ॲप अपडेट करा</span><small>App Refresh</small>
+        </button>
         <button className="navItem"
           onClick={logout} disabled={busy}>
           <LogOut size={18}/>
@@ -1416,6 +1428,7 @@ if (session && !crmAccess.error &&
             <Menu/>
           </button>
           <div className="mwp-heading-brand"><div><strong>Modern Water Purifier</strong><small>{title?.[1]}</small></div></div>
+          <button type="button" aria-label="App Refresh / ॲप अपडेट करा" title="पूर्ण ॲप Refresh करा" disabled={busy} onClick={refreshWholeApp} style={{display:'flex',alignItems:'center',justifyContent:'center',gap:5,minHeight:44,minWidth:44,padding:'8px 10px',flexShrink:0,border:'1px solid #bfd5e1',borderRadius:9,background:'#e8f5fa',color:'#075985',fontWeight:700,cursor:'pointer'}}><RefreshCw size={17}/> Refresh</button>
           <div className="avatar mwp-role-pill">{crmAccess.role==='owner'?'OWNER':'MANAGER'}</div>
         </header>
 
