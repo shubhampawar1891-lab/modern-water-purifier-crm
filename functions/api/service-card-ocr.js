@@ -34,9 +34,9 @@ export function createCardHandler(env, requestFetch=fetch) {
    const jpg=bytes[0]===255&&bytes[1]===216&&bytes[2]===255;
    const png=[137,80,78,71,13,10,26,10].every((b,i)=>bytes[i]===b);
    if((mime==='image/jpeg'&&!jpg)||(mime==='image/png'&&!png))return response({error:'Invalid photo data'},400);
-   let binary='';for(let i=0;i<bytes.length;i+=16384)binary+=String.fromCharCode(...bytes.subarray(i,i+16384));
+   let encoded; if(typeof bytes.toBase64==='function')encoded=bytes.toBase64();else{let binary='';for(let i=0;i<bytes.length;i+=16384)binary+=String.fromCharCode(...bytes.subarray(i,i+16384));encoded=btoa(binary)}
    // Fixed question, one photo, one inference. No gateway, no prompt caching, no external URL or credential.
-   const r=await env.AI.run(MODEL,{task:'query',image:'data:'+mime+';base64,'+btoa(binary),question:QUESTION,reasoning:false,temperature:0,max_tokens:1200,stream:false});
+   const r=await env.AI.run(MODEL,{task:'query',image:'data:'+mime+';base64,'+encoded,question:QUESTION,reasoning:false,temperature:0,max_tokens:1200,stream:false});
    if(typeof r?.answer!=='string'||!r.answer.trim())return response({error:'No readable text returned; try manual entry'},502);
    return response({text:r.answer.slice(0,12000),provider:'Cloudflare Workers AI'});
   }catch{return response({error:'Cloud OCR unavailable or daily free limit reached. Use local/manual entry; no customer data was saved.'},503)}
