@@ -76,3 +76,25 @@ export async function readCardOCR(file,rotation=0,progress=()=>{}){
   const {data}=await worker.recognize(canvas);return {text:String(data.text||'').slice(0,20000),confidence:Number.isFinite(data.confidence)?Math.round(data.confidence):null};
  }finally{URL.revokeObjectURL(url);if(worker)await worker.terminate();if(canvas)canvas.width=canvas.height=0;}
 }
+
+// Always re-encode the chosen image to remove camera EXIF and bound inference cost.
+export async function readCloudCardOCR(supabase,file,rotation=0){
+ const session=await supabase.auth.getSession();
+ const token=session.data?.session?.access_token;
+ if(session.error||!token)throw Error('Login required');
+ const url=URL.createObjectURL(file);let canvas;
+ try{
+  const img=await new Promise((ok,bad)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>bad(Error('Photo could not be opened'));i.src=url});
+  const scale=Math.min(1,2000/Math.max(img.naturalWidth,img.naturalHeight));const w=Math.round(img.naturalWidth*scale),h=Math.round(img.naturalHeight*scale);
+  if(!w||!h)throw Error('Invalid image');
+  const turn=((rotation%360)+360)%360;canvas=document.createElement('canvas');canvas.width=turn%180?h:w;canvas.height=turn%180?w:h;
+  const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.translate(canvas.width/2,canvas.height/2);ctx.rotate(turn*Math.PI/180);ctx.drawImage(img,-w/2,-h/2,w,h);
+  const blob=await new Promise((ok,bad)=>canvas.toBlob(x=>x?ok(x):bad(Error('Image processing failed')),'image/jpeg',0.9));
+  if(blob.size>3*1024*1024)throw Error('Cloud scan photo must be below 3 MB');
+  const r=await fetch('/api/service-card-ocr',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'image/jpeg'},body:blob,cache:'no-store',signal:AbortSignal.timeout(55000),redirect:'error'});
+  let data;try{data=await r.json()}catch{throw Error('Cloud OCR not available; use local OCR or manual entry.')}
+  if(!r.ok)throw Error(typeof data?.error==='string'?data.error:'Cloud OCR failed');
+  if(typeof data?.text!=='string')throw Error('No readable text returned');
+  return {text:data.text,confidence:null,provider:'Cloudflare Workers AI'};
+ }finally{URL.revokeObjectURL(url);if(canvas)canvas.width=canvas.height=0}
+}

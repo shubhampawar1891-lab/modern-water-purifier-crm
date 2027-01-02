@@ -1,5 +1,5 @@
 import React,{useState,useEffect,useRef} from 'react';
-import {CARD_BUCKET,CARD_TYPES,blankCard,blankCoverage,blankVisit,cardPhone,reviewCard,readCardFile,readCardOCR,parseServiceCardOCR,cardPath} from './serviceCardImport.mjs';
+import {CARD_BUCKET,CARD_TYPES,blankCard,blankCoverage,blankVisit,cardPhone,reviewCard,readCardFile,readCardOCR,readCloudCardOCR,parseServiceCardOCR,cardPath} from './serviceCardImport.mjs';
 const panel={border:'1px solid #c9dce5',borderRadius:12,padding:14,margin:'14px 0',background:'#f5fafb',minWidth:0,overflowWrap:'anywhere'};
 const input={display:'block',width:'100%',maxWidth:'100%',minWidth:0,boxSizing:'border-box',padding:10,fontSize:16,border:'1px solid #bacbd6',borderRadius:8,color:'#142d43',background:'#fff'};
 const btn={minHeight:44,padding:'9px 13px',borderRadius:8,border:'1px solid #9cb9c9',background:'#fff',color:'#16445a',fontWeight:650,cursor:'pointer'};
@@ -25,7 +25,7 @@ export default function ServiceCardImport({supabase,role,customers=[],onImported
  function patchRow(k,i,field,v){setChecked(false);setCard(old=>({...old,[k]:old[k].map((r,j)=>i===j?{...r,[field]:v}:r)}));}
  function addRow(k){setChecked(false);setCard(old=>({...old,[k]:[...old[k],k==='coverage'?blankCoverage():blankVisit()]}));}
  function removeRow(k,i){setChecked(false);setCard(old=>({...old,[k]:old[k].filter((_,j)=>i!==j)}));}
- async function recognize(){if(!source)return;await op(async()=>{setOCR(null);setChecked(false);const r=await readCardOCR(source.file,rotation,setProgress);setOCR(r);const proposed=parseServiceCardOCR(r.text);
+ async function recognize(cloud=false){if(!source)return;await op(async()=>{setOCR(null);setChecked(false);if(cloud)setProgress("Cloudflare: हस्ताक्षर वाचत आहे…");const r=cloud?await readCloudCardOCR(supabase,source.file,rotation):await readCardOCR(source.file,rotation,setProgress);setOCR(r);const proposed=parseServiceCardOCR(r.text);
  setCard(old=>({...old,...Object.fromEntries(Object.entries(proposed).filter(([k,v])=>Array.isArray(v)?v.length>0&&!old[k].length:v&&!old[k])),}));setMessage('OCR च्या सूचना भरल्या आहेत. मूळ कार्ड पाहून प्रत्येक ओळ तपासा; न वाचलेली माहिती हाताने भरा.');});}
  async function verifyBytes(path,hash){const {data,error}=await supabase.storage.from(CARD_BUCKET).download(path);if(error||!data)throw Error('मूळ कार्ड फोटो पडताळता आला नाही.');const found=await readCardFile(data);if(found.hash!==hash)throw Error('फोटो checksum जुळला नाही.');return data;}
  async function saveReview(){if(!source||!checked)return;const validated=reviewCard(card);if(!validated.ok){setError(validated.errors.join(' · '));return;}
@@ -61,7 +61,7 @@ export default function ServiceCardImport({supabase,role,customers=[],onImported
  return <div style={panel} aria-label="Service Card Photo Import">
   <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:10,flexWrap:'wrap'}}><strong>📷 Service Card Photo Import / सेवा कार्ड आयात</strong><button type="button" style={primary} disabled={busy} onClick={()=>{if(expanded){setExpanded(false)}else{setExpanded(true);op(()=>load(0));}}}>{expanded?'Close / बंद':'उघडा / Open'}</button></div>
   {expanded&&<div>
-   <p>फोटो डिव्हाइसवरच OCR ने वाचला जातो. हस्ताक्षर अचूक असेलच असे नाही. कोणताही डेटा Confirm शिवाय सेव्ह होत नाही.</p>
+   <p>Local OCR डिव्हाइसवर चालतो. Cloud OCR निवडल्यावर केवळ निवडलेला फोटो Cloudflare कडे वाचण्यासाठी पाठवला जातो. हस्ताक्षर अचूक असेलच असे नाही. कोणताही डेटा Confirm शिवाय सेव्ह होत नाही.</p>
    <div style={{display:'flex',flexWrap:'wrap',gap:8}}>
     <input ref={camera} type="file" accept="image/jpeg,image/png" capture="environment" onChange={choose} disabled={busy} hidden/>
     <input ref={gallery} type="file" accept="image/jpeg,image/png" onChange={choose} disabled={busy} hidden/>
@@ -70,7 +70,7 @@ export default function ServiceCardImport({supabase,role,customers=[],onImported
    </div><p style={{fontSize:13}}>JPG / PNG, जास्तीत जास्त 5 MB. मूळ bytes खासगी Storage मध्ये जतन होतील.</p>
    {source&&<>
     <div style={{height:230,overflow:'hidden',display:'grid',placeItems:'center',background:'#fff',borderRadius:8}}><img src={preview} alt="Original service card preview" style={{maxHeight:215,maxWidth:'100%',objectFit:'contain',transform:'rotate('+rotation+'deg)'}}/></div>
-    <div style={{display:'flex',gap:8,flexWrap:'wrap',marginTop:8}}><button type="button" style={btn} disabled={busy} onClick={()=>{setRotation(r=>(r+90)%360);setChecked(false)}}>Rotate 90°</button><button type="button" style={primary} disabled={busy} onClick={recognize}>Read photo / OCR</button></div>
+    <div style={{display:'flex',gap:8,flexWrap:'wrap',marginTop:8}}><button type="button" style={btn} disabled={busy} onClick={()=>{setRotation(r=>(r+90)%360);setChecked(false)}}>Rotate 90°</button><button type="button" style={primary} disabled={busy} onClick={()=>recognize(true)}>Read handwriting / Cloud OCR</button><button type="button" style={btn} disabled={busy} onClick={()=>recognize(false)}>Local OCR / डिव्हाइसवर</button></div>
     {progress&&<p role="status">{progress}</p>}{ocr&&<details><summary>OCR text · तपासणी आवश्यक</summary><pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere',maxHeight:180,overflow:'auto'}}>{ocr.text||'No text detected. Fill manually.'}</pre></details>}
     <h3>ग्राहक माहिती तपासा</h3><div style={grid}>{fields.map(([k,l])=><Field key={k} label={l} value={card[k]} onChange={v=>patch(k,v)} textarea={['address','note'].includes(k)} type={k==='installation'?'date':k==='phone'||k==='alternate'?'tel':'text'} disabled={busy}/>)}<Select label="ग्राहक प्रकार / Type (unknown allowed)" options={CARD_TYPES} value={card.customerType} onChange={v=>patch('customerType',v)} disabled={busy}/></div>
     <h3>Warranty / AMC on original card</h3><p style={{fontSize:13}}>मूळ तारखा व रक्कम जशी लिहिली आहे तशी नोंदवा. या रकमेवरून कोणतीही नवीन थकबाकी किंवा receipt तयार होणार नाही.</p>
