@@ -150,6 +150,7 @@ const workTypes = [
   'New Machine Installation',
   'Warranty Service',
   'AMC Service',
+  'AMC Warranty Visit',
   'One-time Service',
   'Repair',
   'Filter Replacement',
