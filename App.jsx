@@ -96,6 +96,7 @@ const workOptions=[
   'New Machine Installation',
   'Warranty Service',
   'AMC Service',
+  'AMC Warranty Visit',
   'One-time Service',
   'Repair',
   'Filter Replacement',
@@ -331,13 +332,13 @@ function useCustomerAmc(customer,enabled,userId){
     async function load(){
       try{
         const [operational,archived,completed,history]=await Promise.all([
-          supabase.from('amc_contracts').select('id,start_date,end_date,contract_type,included_services').eq('customer_id',id).eq('contract_type','AMC'),
+          supabase.from('amc_contracts').select('*').eq('customer_id',id).eq('contract_type','AMC'),
           supabase.from('crm_service_card_imports').select('coverage:card_data->coverage').eq('customer_id',id).eq('status','imported'),
           supabase.from('bookings').select('amc_contract_id,completed_date').eq('customer_id',id).eq('service_status','completed').not('amc_contract_id','is',null),
           supabase.from('service_history').select('id,service_date,service_type,work_done,parts_replaced').eq('customer_id',id).order('service_date',{ascending:false})
         ]);
         if(operational.error||archived.error||completed.error||history.error)throw Error('AMC तारखा लोड झाल्या नाहीत.');
-        const dates=[...(operational.data||[]).map(v=>({id:v.id,start:v.start_date,end:v.end_date,source:'CRM',included:Number(v.included_services),used:(completed.data||[]).filter(b=>String(b.amc_contract_id)===String(v.id)).length})),...(archived.data||[]).flatMap(r=>(Array.isArray(r.coverage)?r.coverage:[]).filter(v=>v.type==='AMC').map(v=>({start:v.start,end:v.end,source:'Old Card',used:(history.data||[]).filter(h=>h.service_type==='Free Service'&&h.service_date>=v.start&&h.service_date<=v.end).length})))].filter(v=>v.start&&v.end&&v.end>=v.start);
+        const dates=[...(operational.data||[]).map(v=>({id:v.id,start:v.start_date,end:v.end_date,source:'CRM',included:Number(v.included_services),amount:v.amount,workDate:v.contract_work_date,work:v.contract_work_done,parts:v.contract_parts_changed,freeDates:(completed.data||[]).filter(b=>String(b.amc_contract_id)===String(v.id)).map(b=>b.completed_date).sort(),used:(completed.data||[]).filter(b=>String(b.amc_contract_id)===String(v.id)).length})),...(archived.data||[]).flatMap(r=>(Array.isArray(r.coverage)?r.coverage:[]).filter(v=>v.type==='AMC').map(v=>({start:v.start,end:v.end,source:'Old Card',amount:v.charged,workDate:(history.data||[]).find(h=>h.service_type==='AMC Contract'&&h.service_date>=v.start&&h.service_date<=v.end)?.service_date,work:(history.data||[]).find(h=>h.service_type==='AMC Contract'&&h.service_date>=v.start&&h.service_date<=v.end)?.work_done,parts:(history.data||[]).find(h=>h.service_type==='AMC Contract'&&h.service_date>=v.start&&h.service_date<=v.end)?.parts_replaced,freeDates:(history.data||[]).filter(h=>h.service_type==='Free Service'&&h.service_date>=v.start&&h.service_date<=v.end).map(h=>h.service_date).sort(),used:(history.data||[]).filter(h=>h.service_type==='Free Service'&&h.service_date>=v.start&&h.service_date<=v.end).length})))].filter(v=>v.start&&v.end&&v.end>=v.start);
         const now=new Date(Date.now()+19800000).toISOString().slice(0,10);
         dates.sort((a,b)=>Number(b.end===expectedExpiry)-Number(a.end===expectedExpiry)||Number(b.start<=now&&b.end>=now)-Number(a.start<=now&&a.end>=now)||String(b.end).localeCompare(String(a.end))||Number(b.source==='CRM')-Number(a.source==='CRM'));
         if(active)setResult({id,userId,expectedExpiry,contract:dates[0]||null,contracts:dates,history:history.data||[]});
@@ -1265,6 +1266,11 @@ export default function App(){
         ...(r.customer_type==='AMC'||r.reminder_amc_expiry||profileAmc?.contract?[
           ['AMC Start Date / AMC सुरू',profileAmc?.error?'लोड झाले नाही':profileAmc?formatDate(profileAmc.contract?.start):'Loading…'],
           ['AMC Expiry Date / AMC समाप्ती',profileAmc?.error?'लोड झाले नाही':profileAmc?formatDate(profileAmc.contract?.end):'Loading…'],
+          ...(profileAmc?.contract?[
+            ['AMC Contract Amount',profileAmc.contract.amount!==null&&profileAmc.contract.amount!==undefined&&profileAmc.contract.amount!==''?money(profileAmc.contract.amount):'—'],
+            ['AMC Work Date',formatDate(profileAmc.contract.workDate)],['AMC Work Done',profileAmc.contract.work],['AMC Parts Changed',profileAmc.contract.parts],
+            ...Array.from({length:profileAmc.contract.source==='CRM'?Math.min(profileAmc.contract.included,60):Math.max(2,profileAmc.contract.used)},(_,i)=>[i===0?'1st Free Service':i===1?'2nd Free Service':('Free Service '+(i+1)),profileAmc.contract.freeDates[i]?'Completed · '+formatDate(profileAmc.contract.freeDates[i]):(i===profileAmc.contract.used&&r.next_service_date&&r.next_service_date<=profileAmc.contract.end&&r.next_service_date>=profileAmc.contract.start?'Due · '+formatDate(r.next_service_date):'Pending')])
+          ]:[]),
           ...(profileAmc?.contract?.source==='CRM'?[['AMC Free Services Completed',profileAmc.contract.used],['AMC Free Services Remaining',Math.max(0,profileAmc.contract.included-profileAmc.contract.used)]]:profileAmc?.contract?[['Recorded Free Services / झालेल्या फ्री सेवा',profileAmc.contract.used]]:[])
         ]:[]),
         ['Last Service',formatDate(r.last_service_date)],
@@ -1863,7 +1869,7 @@ if (session && !crmAccess.error &&
           {dialog.kind==='customer'&&profileAmc&&!profileAmc.error&&<>
             {profileAmc.contract&&!(profileAmc.contracts||[]).some(c=>c.source==='CRM'&&c.start>profileAmc.contract.end)&&<button type="button" className="primary" onClick={renewSelectedAmc} style={{margin:'12px 0',minHeight:44}}>Renew AMC / AMC नूतनीकरण</button>}
             <details key={selected.id} style={{margin:'12px 0'}}><summary style={{fontWeight:700,color:'#075985',padding:'8px 0',cursor:'pointer'}}>History / जुना AMC आणि सेवा इतिहास</summary><h3>AMC Contract History / जुने व नवीन AMC</h3>
-            {(profileAmc.contracts||[]).map((c,i)=><div key={i} style={{border:'1px solid #cbd5e1',borderRadius:8,padding:10,margin:'8px 0'}}><b>{formatDate(c.start)} ते {formatDate(c.end)}</b><p>{c.source==='CRM'?'CRM AMC':'Old Card / जुना करार'} · {c.source==='CRM'?'Free services: '+c.used+' / '+c.included+' · Remaining: '+Math.max(0,c.included-c.used):'Recorded free services: '+c.used}</p></div>)}
+            {(profileAmc.contracts||[]).map((c,i)=><div key={i} style={{border:'1px solid #cbd5e1',borderRadius:8,padding:10,margin:'8px 0'}}><b>{formatDate(c.start)} ते {formatDate(c.end)}</b>{c.workDate&&<p>AMC Work: {formatDate(c.workDate)} · {c.work||'—'} · {c.parts||'—'}</p>}<p>{c.source==='CRM'?'CRM AMC':'Old Card / जुना करार'} · {c.source==='CRM'?'Free services: '+c.used+' / '+c.included+' · Remaining: '+Math.max(0,c.included-c.used):'Recorded free services: '+c.used}</p></div>)}
             <h3>Service History / सेवा इतिहास</h3>
             {(profileAmc.history||[]).map(h=><div key={h.id} style={{borderBottom:'1px solid #e2e8f0',padding:'10px 0'}}><b>{formatDate(h.service_date)} · {h.service_type}</b><div>{h.work_done||''}</div><div>{h.parts_replaced||''}</div></div>)}
             {!profileAmc.history?.length&&<p>सेवा इतिहास नाही.</p>}</details>
