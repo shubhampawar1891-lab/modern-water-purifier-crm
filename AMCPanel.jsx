@@ -1,3 +1,4 @@
+import HistoricalCardRecords from './HistoricalCardRecords.jsx';
 import React, { useState, useEffect, useCallback } from 'react';
 import {fetchRules,addMonths} from './ServiceRules.jsx';
 import {fetchReminderSettings} from './ReminderSettings.jsx';
@@ -346,6 +347,7 @@ export default function AMCPanel({ supabase }) {
         </button>
       </div>
 
+      <HistoricalCardRecords supabase={supabase} mode="amc"/>
       <div style={{
         display: 'flex', gap: 8,
         flexWrap: 'wrap', margin: '18px 0'

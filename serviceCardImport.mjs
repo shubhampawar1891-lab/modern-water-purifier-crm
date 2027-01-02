@@ -12,9 +12,9 @@ export function cardDate(value){
  const dt=new Date(d+'T00:00:00Z');return Number.isFinite(+dt)&&dt.toISOString().slice(0,10)===d?d:'';
 }
 export function cardPhone(v){let s=String(v??'').replace(/[\s()+.\-]/g,'');if(/^91\d{10}$/.test(s))s=s.slice(2);if(/^0\d{10}$/.test(s))s=s.slice(1);return /^[6-9]\d{9}$/.test(s)?s:'';}
-export function blankCard(){return{name:'',phone:'',alternate:'',address:'',area:'',model:'',installation:'',customerType:'',note:'',coverage:[],visits:[]};}
+export function blankCard(){return{name:'',phone:'',alternate:'',address:'',area:'',model:'',installation:'',lastService:'',nextService:'',customerType:'',note:'',coverage:[],visits:[]};}
 export const blankCoverage=()=>({type:'',start:'',end:'',charged:''});
-export const blankVisit=()=>({date:'',kind:'',work:'',parts:'',charged:''});
+export const blankVisit=()=>({date:'',kind:'',work:'',parts:'',charged:'',paid:'',paidDate:''});
 const STOP=/^(MOBILE|PHONE|WARRANTY|CONTRACT|CUSTOMER CODE|MODEL|DATE OF INSTALLATION|VISIT DATE|SERVICE INCLUDES|SERVICE CARD|HEL[P]? LINE)/i;
 const DATES=/\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}[/.\-]\d{1,2}[/.\-](?:\d{4}|\d{2}))\b/g;
 const linesOf=s=>String(s??'').replace(/\r/g,'').split('\n').map(x=>x.replace(/\s+/g,' ').trim()).filter(Boolean);
@@ -50,13 +50,18 @@ export function parseServiceCardOCR(raw){
 }
 function moneyString(v){const s=String(v??'').trim();return s===''?'':/^(?:0|[1-9]\d{0,6})(?:\.\d{1,2})?$/.test(s)?s:null;}
 export function reviewCard(input){
- const errors=[],clean=blankCard();
+ const errors=[],clean=blankCard(),today=new Date(Date.now()+19800000).toISOString().slice(0,10);
  for(const [k,len] of Object.entries({name:180,address:500,area:100,model:120,note:1000})){let s=String(input?.[k]??'').trim();if(s.length>len)errors.push(`${k}: maximum ${len} characters`);clean[k]=s;}
  if(!clean.name)errors.push('Customer name required');
  clean.phone=cardPhone(input?.phone);if(!clean.phone)errors.push('Valid primary Indian mobile required');
  clean.alternate=input?.alternate?cardPhone(input.alternate):'';if(input?.alternate&&!clean.alternate)errors.push('Invalid alternate phone');if(clean.alternate&&clean.alternate===clean.phone)errors.push('Primary and alternate phone identical');
  clean.customerType=text(input?.customerType,30);if(!CARD_TYPES.includes(clean.customerType))errors.push('Choose a valid customer type');
  clean.installation=cardDate(input?.installation);if(input?.installation&&!clean.installation)errors.push('Invalid installation date');if(clean.customerType==='New Machine'&&!clean.installation)errors.push('Installation date required for New Machine');
+ clean.lastService=cardDate(input?.lastService);clean.nextService=cardDate(input?.nextService);
+ if(input?.lastService&&(!clean.lastService||clean.lastService>today))errors.push('Invalid last service date (must have occurred)');
+ if(input?.nextService&&!clean.nextService)errors.push('Invalid next service date');
+ if(clean.lastService&&clean.installation&&clean.lastService<clean.installation)errors.push('Last service before installation');
+ if(clean.nextService&&clean.nextService<(clean.lastService||clean.installation||'1900-01-01'))errors.push('Next service before last service or installation');
  if(!Array.isArray(input?.coverage)||input.coverage.length>12)errors.push('Maximum 12 coverage rows');
  for(const [i,r] of (Array.isArray(input?.coverage)?input.coverage:[]).entries()){
   const c={type:text(r.type,30),start:cardDate(r.start),end:cardDate(r.end),charged:moneyString(r.charged)};
@@ -65,10 +70,14 @@ export function reviewCard(input){
  }
  if(!Array.isArray(input?.visits)||input.visits.length>30)errors.push('Maximum 30 service history rows');
  for(const [i,r] of (Array.isArray(input?.visits)?input.visits:[]).entries()){
-  const v={date:cardDate(r.date),kind:text(r.kind,40),work:String(r.work??'').trim(),parts:String(r.parts??'').trim(),charged:moneyString(r.charged)};
-  if(!v.date||!['Installation','Free Service','One-time Service','AMC Contract','Other'].includes(v.kind)||!v.work||v.work.length>500||v.parts.length>200||v.charged===null)errors.push(`Visit ${i+1}: date, kind and work required; check amount`);
+  const v={date:cardDate(r.date),kind:text(r.kind,40),work:String(r.work??'').trim(),parts:String(r.parts??'').trim(),charged:moneyString(r.charged),paid:moneyString(r.paid),paidDate:cardDate(r.paidDate)};
+  if(v.paid===null||(r.paidDate&&(!v.paidDate||v.paidDate>today))||(v.paid!==''&&v.charged!==''&&v.charged!==null&&Number(v.paid)>Number(v.charged))||(v.paid!==null&&v.paid!==''&&Number(v.paid)>0&&!v.paidDate)||(v.paidDate&&(!v.paid||Number(v.paid)<=0)))errors.push(`Visit ${i+1}: check received amount and actual payment date`);
+  if(!v.date||v.date>today||!['Installation','Free Service','One-time Service','AMC Contract','Other'].includes(v.kind)||!v.work||v.work.length>500||v.parts.length>200||v.charged===null)errors.push(`Visit ${i+1}: date, kind and work required; check amount`);
   clean.visits.push(v);
  }
+ const actual=clean.visits.filter(v=>['Free Service','One-time Service'].includes(v.kind)&&v.date).map(v=>v.date).sort().pop()||'';
+ if(actual&&(!clean.lastService||actual>clean.lastService))clean.lastService=actual;
+ if(clean.nextService&&clean.lastService&&clean.nextService<clean.lastService)errors.push('Next service before latest completed visit');
  return {ok:errors.length===0,errors,data:clean};
 }
 export function cardMime(bytes){const a=new Uint8Array(bytes);if(a[0]===0xff&&a[1]===0xd8&&a[2]===0xff)return 'image/jpeg';if(a.length>=8&&[137,80,78,71,13,10,26,10].every((x,i)=>a[i]===x))return 'image/png';return '';}
@@ -159,4 +168,10 @@ export async function readCloudCardOCR(supabase,file,rotation=0){
   if(typeof data?.text!=='string')throw Error('No readable text returned');
   return {text:data.text,confidence:null,provider:'Cloudflare Workers AI'};
  }finally{URL.revokeObjectURL(url);if(canvas)canvas.width=canvas.height=0}
+}
+
+// Deterministic manual-review identity; no pretend photo or storage object.
+export async function manualCardHash(data){
+ const bytes=new TextEncoder().encode('manual-card-v1:'+JSON.stringify(data));
+ return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
 }

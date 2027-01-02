@@ -1,3 +1,4 @@
+import HistoricalCardRecords from './HistoricalCardRecords.jsx';
 import React, {
   useState, useEffect, useCallback, useRef
 } from 'react';
@@ -498,6 +499,7 @@ export default function PaymentsPanel({ supabase, allowBilling = false }) {
         </div>
       </div>
 
+      <HistoricalCardRecords supabase={supabase} mode="payments"/>
       <div style={{
         display: 'flex',
         gap: 10,
