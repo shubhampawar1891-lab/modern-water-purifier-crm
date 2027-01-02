@@ -344,7 +344,8 @@ async function readAll(supabase, table, columns) {
 
 export default function StaffPanel({
   supabase,
-  onLogout
+  onLogout,
+  onRefreshApp
 }) {
   const [tab, setTab] = useState('Dashboard');
 
@@ -813,6 +814,7 @@ export default function StaffPanel({
           </div>
         </div></div>
 
+        <button type="button" style={secondary} disabled={busy} onClick={onRefreshApp}>↻ App Refresh / ॲप अपडेट</button>
         <button
           style={secondary}
           disabled={busy}
