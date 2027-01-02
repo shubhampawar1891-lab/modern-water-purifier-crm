@@ -77,6 +77,18 @@ export async function readCardOCR(file,rotation=0,progress=()=>{}){
  }finally{URL.revokeObjectURL(url);if(worker)await worker.terminate();if(canvas)canvas.width=canvas.height=0;}
 }
 
+
+export function yellowCardCrop(data,w,h){
+ const ys=[];
+ for(let y=0;y<h;y++){let hits=0;for(let x=0;x<w;x++){let i=(y*w+x)*4,r=data[i],g=data[i+1],b=data[i+2];if(r>88&&g>52&&r>g*1.06&&g>b*1.18&&r-b>34)hits++}ys.push(hits/w>=0.52)}
+ let best=[0,0],start=-1;
+ for(let y=0;y<=h;y++){if(y<h&&ys[y]){if(start<0)start=y}else if(start>=0){if(y-start>best[1]-best[0])best=[start,y];start=-1}}
+ const length=best[1]-best[0];
+ if(length<h*0.28||length>h*0.88)return null;
+ const pad=Math.ceil(h*0.055);
+ return {top:Math.max(0,best[0]-pad)/h,bottom:Math.min(h,best[1]+pad)/h};
+}
+
 // Always re-encode the chosen image to remove camera EXIF and bound inference cost.
 export async function readCloudCardOCR(supabase,file,rotation=0){
  const session=await supabase.auth.getSession();
@@ -89,6 +101,11 @@ export async function readCloudCardOCR(supabase,file,rotation=0){
   if(!w||!h)throw Error('Invalid image');
   const turn=((rotation%360)+360)%360;canvas=document.createElement('canvas');canvas.width=turn%180?h:w;canvas.height=turn%180?w:h;
   const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.translate(canvas.width/2,canvas.height/2);ctx.rotate(turn*Math.PI/180);ctx.drawImage(img,-w/2,-h/2,w,h);
+  // Strip surplus background on landscape yellow service cards only; avoid cropping uncertain cases.
+  const probe=document.createElement('canvas');probe.width=120;probe.height=Math.max(20,Math.round(120*canvas.height/canvas.width));
+  const pc=probe.getContext('2d',{willReadFrequently:true});pc.drawImage(canvas,0,0,probe.width,probe.height);
+  const crop=yellowCardCrop(pc.getImageData(0,0,probe.width,probe.height).data,probe.width,probe.height);probe.width=probe.height=0;
+  if(crop){const y=Math.floor(canvas.height*crop.top),height=Math.ceil(canvas.height*crop.bottom)-y;const c=document.createElement('canvas');c.width=canvas.width;c.height=height;c.getContext('2d').drawImage(canvas,0,y,canvas.width,height,0,0,c.width,c.height);canvas.width=canvas.height=0;canvas=c;}
   const blob=await new Promise((ok,bad)=>canvas.toBlob(x=>x?ok(x):bad(Error('Image processing failed')),'image/jpeg',0.9));
   if(blob.size>3*1024*1024)throw Error('Cloud scan photo must be below 3 MB');
   const r=await fetch('/api/service-card-ocr',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'image/jpeg'},body:blob,cache:'no-store',signal:AbortSignal.timeout(55000),redirect:'error'});
