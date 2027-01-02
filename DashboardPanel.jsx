@@ -165,7 +165,7 @@ export default function DashboardPanel({ supabase, onOpenCustomer }) {
           'id,amount,expense_date'),
 
         readAll(supabase, 'service_history',
-          'id,customer_id,service_date,next_service_date'),
+          'id,customer_id,service_date,next_service_date,service_type'),
         fetchReminderSettings(supabase),
         readAll(supabase,'crm_service_card_imports','customer_id,status,coverage:card_data->coverage',['status','imported'])
           .then(cards=>({cards,error:null})).catch(()=>({cards:[],error:'जुन्या AMC नोंदी लोड झाल्या नाहीत. Dashboard Refresh करा.'}))
