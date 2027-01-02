@@ -1,3 +1,4 @@
+import QuickBookingCustomer from './QuickBookingCustomer.jsx';
 import {requestPasswordReset,resetRedirect,PRODUCTION_ORIGIN} from './passwordRecovery.mjs';
 import React,{useState,useEffect} from 'react';
 import {usePagination,Pagination} from './Pagination.jsx';
@@ -1988,11 +1989,11 @@ if (session && !crmAccess.error &&
               options:customerOptions
             })}
 
-            {!customers.length&&
-              <p style={{color:'#b45309'}}>
-                आधी Customers विभागात ग्राहक जोडा.
-              </p>
-            }
+            {dialog.mode==='add'&&!form.customer_id&&<QuickBookingCustomer supabase={supabase} customers={customers} busy={busy} onBusy={setBusy} onChoose={c=>{
+              setCustomers(prev=>prev.some(x=>String(x.id)===String(c.id))?prev:[...prev,c]);
+              setCustomerSearch('');
+              change('customer_id',String(c.id));
+            }}/>}
 
             {form.customer_id&&
               <div style={{
