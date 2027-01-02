@@ -321,6 +321,31 @@ function CustomerCall({phone}){
   const match=String(phone||'').replace(/\D/g,'').match(/^(?:91|0)?([6-9]\d{9})$/);
   return match?<div style={{margin:'12px 0'}}><a href={'tel:+91'+match[1]} aria-label={'Call customer '+match[1]} style={{display:'inline-flex',alignItems:'center',justifyContent:'center',minHeight:44,padding:'8px 18px',background:'#117b96',color:'#fff',borderRadius:8,textDecoration:'none',fontWeight:700}}>☎ Call Customer / कॉल करा</a></div>:<p style={{color:'#64748b'}}>वैध मोबाईल नंबर उपलब्ध नाही.</p>;
 }
+function useCustomerAmc(customer,enabled,userId){
+  const [result,setResult]=useState(null);
+  const id=enabled?customer?.id:null;
+  const expectedExpiry=customer?.reminder_amc_expiry||'';
+  useEffect(()=>{
+    if(!id||!userId){setResult(null);return;}
+    let active=true;setResult(null);
+    async function load(){
+      try{
+        const [operational,archived]=await Promise.all([
+          supabase.from('amc_contracts').select('start_date,end_date,contract_type').eq('customer_id',id).eq('contract_type','AMC'),
+          supabase.from('crm_service_card_imports').select('coverage:card_data->coverage').eq('customer_id',id).eq('status','imported')
+        ]);
+        if(operational.error||archived.error)throw Error('AMC तारखा लोड झाल्या नाहीत.');
+        const dates=[...(operational.data||[]).map(v=>({start:v.start_date,end:v.end_date,source:'CRM'})),...(archived.data||[]).flatMap(r=>(Array.isArray(r.coverage)?r.coverage:[]).filter(v=>v.type==='AMC').map(v=>({start:v.start,end:v.end,source:'Old Card'})))].filter(v=>v.start&&v.end&&v.end>=v.start);
+        const now=new Date(Date.now()+19800000).toISOString().slice(0,10);
+        dates.sort((a,b)=>Number(b.end===expectedExpiry)-Number(a.end===expectedExpiry)||Number(b.start<=now&&b.end>=now)-Number(a.start<=now&&a.end>=now)||String(b.end).localeCompare(String(a.end))||Number(b.source==='CRM')-Number(a.source==='CRM'));
+        if(active)setResult({id,userId,expectedExpiry,contract:dates[0]||null});
+      }catch(e){if(active)setResult({id,userId,expectedExpiry,error:true});}
+    }
+    load();return()=>{active=false;};
+  },[id,userId,expectedExpiry]);
+  return id&&result?.id===id&&result.userId===userId&&result.expectedExpiry===expectedExpiry?result:null;
+}
+
 function Details({items}){
   return(
     <div>
@@ -476,6 +501,7 @@ export default function App(){
   const [resetBusy,setResetBusy]=useState(false);
 
   const userId=session?.user?.id;
+  const profileAmc=useCustomerAmc(selected,dialog?.kind==='customer'&&dialog?.mode==='view'&&(selected?.customer_type==='AMC'||Boolean(selected?.reminder_amc_expiry)),userId);
 
   useEffect(()=>{
     supabase.auth.getSession().then(({data,error})=>{
@@ -1218,10 +1244,17 @@ export default function App(){
         ['RO Brand',r.ro_brand],
         ['RO Model',r.model],
         ['Customer Type',r.customer_type],
-        ['Installation Date',formatDate(r.installation_date)],
-        ['Warranty Start',formatDate(r.warranty_start_date)],
-        ['Warranty Expiry',formatDate(r.warranty_expiry_date)],
-        ...(r.reminder_amc_expiry?[['AMC Expiry',formatDate(r.reminder_amc_expiry)]]:[]),
+        ...(r.customer_type==='AMC'?[]:[
+          ['Installation Date',formatDate(r.installation_date)],
+          ...(r.customer_type==='New Machine'||r.warranty_start_date||r.warranty_expiry_date?[
+            ['Warranty Start',formatDate(r.warranty_start_date)],
+            ['Warranty Expiry',formatDate(r.warranty_expiry_date)]
+          ]:[])
+        ]),
+        ...(r.customer_type==='AMC'||r.reminder_amc_expiry?[
+          ['AMC Start Date / AMC सुरू',profileAmc?.error?'लोड झाले नाही':profileAmc?formatDate(profileAmc.contract?.start):'Loading…'],
+          ['AMC Expiry Date / AMC समाप्ती',profileAmc?.error?'लोड झाले नाही':profileAmc?formatDate(profileAmc.contract?.end):'Loading…']
+        ]:[]),
         ['Last Service',formatDate(r.last_service_date)],
         ['Next Service',formatDate(r.next_service_date)],
         ['Status',r.customer_status],
@@ -2412,4 +2445,5 @@ function ServiceHistoryPanel({customers}){
     </section>
   );
 }
+
 
