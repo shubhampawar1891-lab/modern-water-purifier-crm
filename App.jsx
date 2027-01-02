@@ -720,7 +720,7 @@ export default function App(){
       if(payload.last_service_date
         &&payload.next_service_date
         &&payload.next_service_date<payload.last_service_date){
-        alert('Next Service Date तपासा.');
+        alert('Next Service Date ही Last Service Date च्या आधी असू शकत नाही. जुनी बाकी तारीख चालेल; मूळ कार्डाशी तारीख पडताळा.');
         return;
       }
     }
@@ -1864,10 +1864,15 @@ if (session && !crmAccess.error &&
               })}
             </>}
 
-            {dateField('last_service_date','Last Service Date')}
-            {dateField('next_service_date','Next Service Date',{
+            {dateField('last_service_date','Last Service Date / शेवटची झालेली सर्व्हिस')}
+            <p style={{fontSize:13,color:'#526579',margin:'0 0 6px'}}>प्रत्यक्ष शेवटची सर्व्हिस झाल्याची तारीख टाका. माहित नसेल तर रिकामी ठेवा. आजची तारीख आपोआप टाकू नका.</p>
+            {form.last_service_date&&<button type="button" onClick={()=>change('last_service_date','')} disabled={busy}>Clear Last Service / तारीख काढा</button>}
+            {dateField('next_service_date','Next Service Date / पुढील बाकी सर्व्हिस',{
               min:form.last_service_date||minDate
             })}
+            <p style={{fontSize:13,color:'#526579',margin:'0 0 6px'}}>जुनी बाकी तारीखही चालेल; शेवटच्या झालेल्या सर्व्हिसपूर्वीची तारीख चालणार नाही. पुढील तारीख माहित नसेल तर रिकामी ठेवा.</p>
+            {form.next_service_date&&<button type="button" onClick={()=>change('next_service_date','')} disabled={busy}>Clear Next Service / तारीख काढा</button>}
+            {form.last_service_date&&form.next_service_date&&form.next_service_date<form.last_service_date&&<p role="alert" style={{color:'#b91c1c',fontWeight:650,margin:'4px 0'}}>Next Service ({formatDate(form.next_service_date)}) ही Last Service ({formatDate(form.last_service_date)}) च्या आधी आहे. मूळ कार्ड पाहून योग्य तारीख बदला.</p>}
 
             {field('customer_status','Customer Status',{
               required:true,
