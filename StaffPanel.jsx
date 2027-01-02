@@ -1,3 +1,4 @@
+import QuickBookingCustomer from './QuickBookingCustomer.jsx';
 import {usePagination,Pagination} from './Pagination.jsx';
 import React, {
   useState,
@@ -1390,6 +1391,10 @@ export default function StaffPanel({
                             }
                           />
 
+                          {!form.id&&!form.values.customer_id&&<QuickBookingCustomer supabase={supabase} customers={customers} busy={busy} onBusy={v=>{busyRef.current=v;setBusy(v);}} onChoose={c=>{
+                            setData(prev=>({...prev,customers:prev.customers.some(x=>String(x.id)===String(c.id))?prev.customers:[...prev.customers,c]}));
+                            patch('customer_id',String(c.id));
+                          }}/>}
                           <Field
                             label="Work Type"
                             value={form.values.work_type}
