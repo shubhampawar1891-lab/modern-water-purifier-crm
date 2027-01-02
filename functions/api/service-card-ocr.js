@@ -36,7 +36,7 @@ export function createCardHandler(env, requestFetch=fetch) {
    if((mime==='image/jpeg'&&!jpg)||(mime==='image/png'&&!png))return response({error:'Invalid photo data'},400);
    let encoded; if(typeof bytes.toBase64==='function')encoded=bytes.toBase64();else{let binary='';for(let i=0;i<bytes.length;i+=16384)binary+=String.fromCharCode(...bytes.subarray(i,i+16384));encoded=btoa(binary)}
    // Fixed question, one photo, one inference. No gateway, no prompt caching, no external URL or credential.
-   const r=await env.AI.run(MODEL,{messages:[{role:'user',content:[{type:'text',text:QUESTION},{type:'image_url',image_url:{url:'data:'+mime+';base64,'+encoded}}]}],temperature:0,max_completion_tokens:1200,stream:false});
+   const r=await env.AI.run(MODEL,{messages:[{role:'user',content:[{type:'text',text:QUESTION},{type:'image_url',image_url:{url:'data:'+mime+';base64,'+encoded}}]}],chat_template_kwargs:{enable_thinking:false},temperature:0,max_completion_tokens:1200,stream:false});
    const payload=r?.result??r;
    const variants=[payload?.answer,payload?.response,payload?.output_text,payload?.choices?.[0]?.message?.content,payload?.response?.answer,payload?.result?.answer];
    const answer=variants.find(v=>typeof v==='string'&&v.trim());
