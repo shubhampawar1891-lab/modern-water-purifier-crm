@@ -150,10 +150,10 @@ export default function DashboardPanel({ supabase, onOpenCustomer }) {
           'id,name,phone,area,warranty_expiry_date,next_service_date,last_service_date,customer_status'),
 
         readAll(supabase, 'bookings',
-          'id,customer_id,technician_id,work_type,scheduled_date,service_status,completed_date,service_charge,paid_amount,payment_due_date,payment_followup_date'),
+          'id,customer_id,technician_id,work_type,scheduled_date,service_status,completed_date,amc_contract_id,service_charge,paid_amount,payment_due_date,payment_followup_date'),
 
         readAll(supabase, 'amc_contracts',
-          'id,customer_id,contract_type,start_date,end_date,amount,paid_amount,payment_due_date,payment_followup_date'),
+          'id,customer_id,contract_type,start_date,end_date,included_services,amount,paid_amount,payment_due_date,payment_followup_date'),
 
         readAll(supabase, 'technicians',
           'id,technician_name'),
@@ -362,7 +362,12 @@ export default function DashboardPanel({ supabase, onOpenCustomer }) {
     ['Overdue', 'Due Today', 'Upcoming'].includes(r.state)
   ).sort((a, b) => a.reminder.localeCompare(b.reminder));
 
-  const serviceReminders = buildServiceReminders(customers, bookings, history, now, reminders.service_days);
+  const serviceReminders = buildServiceReminders(customers, bookings, history, now, reminders.service_days).flatMap(r=>{
+    const coverage=activeAmcs.find(a=>String(a.customer_id)===String(r.id));
+    if(!coverage||r.date<day(coverage.start_date)||r.date>day(coverage.end_date))return [r];
+    const remaining=Number(coverage.included_services)-bookings.filter(b=>String(b.amc_contract_id)===String(coverage.id)&&status(b)==='completed').length;
+    return remaining>0?[{...r,freeRemaining:remaining}]:[];
+  });
 
   const techWork = new Map();
 
@@ -514,7 +519,7 @@ export default function DashboardPanel({ supabase, onOpenCustomer }) {
     );
 
     return [
-      r.name,
+      onOpenCustomer?<button type="button" onClick={()=>onOpenCustomer(r.id)} aria-label={'Open service customer profile '+r.name} style={{border:0,background:'transparent',color:'#075985',fontWeight:700,textDecoration:'underline',minHeight:44,cursor:'pointer',textAlign:'left'}}>{r.name} ↗</button>:r.name,
       r.area || '-',
       dateText(r.date),
       <span style={{
@@ -524,6 +529,7 @@ export default function DashboardPanel({ supabase, onOpenCustomer }) {
         {r.date < now ? 'Overdue' :
          r.date === now ? 'Today' : 'Upcoming'}
         {r.alreadyBooked ? ' / Booked' : ''}
+        {r.freeRemaining!=null?' · AMC Free Service ('+r.freeRemaining+' बाकी)':''}
       </span>,
       mobile ? (
         <div style={{display:'flex', gap:12}}>
