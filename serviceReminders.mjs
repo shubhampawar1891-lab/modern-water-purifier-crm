@@ -7,6 +7,7 @@ export function buildServiceReminders(customers, bookings, history, now, days) {
 
   const latestHistory = new Map();
   for (const h of history) {
+    if(h.service_type==='AMC Warranty Visit')continue;
     const id = String(h.customer_id);
     const previous = latestHistory.get(id);
     if (!previous || day(h.service_date) >= day(previous.service_date)) {
@@ -17,6 +18,7 @@ export function buildServiceReminders(customers, bookings, history, now, days) {
   const latestCompleted = new Map();
   const openDates = new Map();
   for (const b of bookings) {
+    if(b.work_type==='AMC Warranty Visit')continue;
     const id = String(b.customer_id);
     if (String(b.service_status || '').trim().toLowerCase() === 'completed') {
       const completed = day(b.completed_date);
